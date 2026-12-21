@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ShelfCard } from "@/components/shared/shelf-card";
-import { cn } from "@/lib/utils";
+import { WaveCard } from "@/components/wave/wave-card";
+import { WIcon } from "@/components/wave/wave-bits";
 import type { Shelf } from "@/lib/innertube/types";
 
 type Props = {
@@ -114,44 +116,39 @@ export function ShelfCarousel({ shelf, action }: Props) {
     };
   }, []);
 
+  const scrollBy = (dir: -1 | 1) => {
+    const el = scrollRef.current;
+    el?.scrollBy({ left: dir * el.clientWidth * 0.86, behavior: "smooth" });
+  };
+
   return (
-    <section className="shelf-hover-scrollbar flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 className="truncate text-xl font-semibold tracking-tight">
-          {shelf.title}
-        </h2>
+    <section className="railWrap">
+      <div className="line">
+        <h2>{shelf.title}</h2>
         {action ? (
           <div className="shrink-0">{action}</div>
-        ) : shelf.subtitle ? (
-          <span className="truncate text-sm text-muted-foreground">
-            {shelf.subtitle}
-          </span>
+        ) : shelf.items.length > 4 ? (
+          <div className="arrows">
+            {([-1, 1] as const).map((n) => (
+              <WIcon
+                key={n}
+                title={n === 1 ? `Ver más ${shelf.title}` : `Volver en ${shelf.title}`}
+                onClick={() => scrollBy(n)}
+              >
+                {n === 1 ? <ArrowRight /> : <ArrowLeft />}
+              </WIcon>
+            ))}
+          </div>
         ) : null}
       </div>
-
-      <div
-        ref={scrollRef}
-        className="shelf-scroll shelf-edge-fade flex min-w-0 gap-2 overflow-x-auto overflow-y-hidden pb-1"
-      >
-        {shelf.items.map((item) => {
-          // Video covers keep the cover height equal to a square (album)
-          // card by widening the slot to 16/9 — preserves the video
-          // aspect without making the row visually uneven.
-          const isVideo = item.kind === "video";
-          return (
-            <div
-              key={`${item.kind}:${item.id}`}
-              className={cn(
-                "shrink-0",
-                isVideo
-                  ? "w-[calc(11rem*16/9)] md:w-[calc(12rem*16/9)] lg:w-[calc(13rem*16/9)]"
-                  : "w-44 md:w-48 lg:w-52",
-              )}
-            >
-              <ShelfCard item={item} />
-            </div>
-          );
-        })}
+      <div className="rail" ref={scrollRef}>
+        {shelf.items.map((item) =>
+          item.kind === "category" ? (
+            <ShelfCard key={`${item.kind}:${item.id}`} item={item} />
+          ) : (
+            <WaveCard key={`${item.kind}:${item.id}`} item={item} />
+          ),
+        )}
       </div>
     </section>
   );

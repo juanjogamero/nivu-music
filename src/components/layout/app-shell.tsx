@@ -7,6 +7,7 @@ import { useYoutubeEngine, YoutubePlayerPanel } from "@/lib/youtube-engine";
 import { MobilePlayerBar, MobileTabBar } from "@/components/layout/mobile-chrome";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { WaveLayout } from "@/components/wave/wave-layout";
 import { TopBar } from "@/components/layout/top-bar";
 import { PlayerBar } from "@/components/layout/player-bar";
 import { PlayerBarBottom } from "@/components/layout/player-bar-bottom";
@@ -223,6 +224,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           } as React.CSSProperties
         }
       >
+        {IS_WEB ? (
+          <>
+            <WaveLayout hasTrack={hasTrack}>
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <EntityPageHeader />
+                <div
+                  data-route-header-slot
+                  className="pointer-events-none absolute inset-x-0 top-0 z-20 [&>*]:pointer-events-auto"
+                />
+                <EntityScroller mainRef={mainRef}>{children}</EntityScroller>
+              </div>
+            </WaveLayout>
+            <FullscreenPlayer />
+            {YOUTUBE_FALLBACK && <YoutubePlayerPanel />}
+            <SettingsDialog />
+            <WhatsNewDialog />
+          </>
+        ) : (
         <div
           className="corporate-shell relative flex h-dvh w-screen flex-col overflow-hidden bg-background"
           data-web={IS_WEB ? "true" : undefined}
@@ -295,6 +314,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SettingsDialog />
           <WhatsNewDialog />
         </div>
+        )}
       </SidebarProvider>
     </TooltipProvider>
   );

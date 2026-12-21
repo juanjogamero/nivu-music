@@ -269,3 +269,106 @@
   color: #04120b;
   font-size: 26px;
 }
+
+/* ── Integración del reproductor/shell WAVE con los componentes de NIVU ── */
+.wshell .wcontent {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--w-base);
+  border-radius: 10px;
+  grid-column: 3;
+  grid-row: 2;
+  min-width: 0;
+  container-type: inline-size;
+}
+.wshell .wcontent main.app-scroll {
+  background: transparent;
+  margin: 0;
+  border-radius: 0;
+  padding: 22px clamp(18px, 2.1vw, 40px) 25px;
+  scrollbar-gutter: auto;
+}
+.wshell .wcontent main.app-scroll .app-scroll-content {
+  padding-inline: 0;
+  max-width: 1560px;
+  margin: 0 auto;
+}
+.wshell .drop button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 6px;
+  color: var(--w-muted);
+  background: none;
+  border: 0;
+  font-weight: 565;
+}
+.wshell .drop button:hover {
+  background: var(--w-layer);
+  color: var(--w-fg);
+}
+.wshell .drop button svg {
+  width: 18px;
+  height: 18px;
+}
+.wshell .tools button[data-slot="button"],
+.wshell .tools [data-slot="button"] {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--w-muted);
+  background: none;
+}
+.wshell .tools [data-slot="button"]:hover {
+  background: var(--w-layer);
+  color: var(--w-fg);
+}
+.wshell .tools [data-slot="button"] svg {
+  width: 20px;
+  height: 20px;
+}
+.wshell .playerError {
+  position: absolute;
+  top: -34px;
+  left: 12px;
+  right: 12px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #ff9797;
+  color: #2a0a0a;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wshell .player {
+  position: relative;
+}
+.wshell .bottom button {
+  background: none;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wshell {
+  width: 100vw;
+  max-width: 100%;
+}
+.wshell .bottom button {
+  gap: 3px;
+  justify-content: center;
+  min-height: 43px;
+  font-size: 10px;
+  font-weight: 560;
+  color: var(--w-muted);
+}
+.wshell .bottom button svg {
+  width: 22px;
+  height: 22px;
+}

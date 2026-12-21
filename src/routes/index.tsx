@@ -3,6 +3,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchHomeFeedPage } from "@/lib/innertube/home";
+import { WaveChips, WaveQuick } from "@/components/wave/wave-home-top";
+import { IS_WEB } from "@/lib/platform";
 import { fetchForYouShelf } from "@/lib/recommendations";
 import { useAuth } from "@/hooks/useAuth";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
@@ -118,6 +120,7 @@ function HomePage() {
         "[data-route-header-slot]",
       ) ?? null,
     );
+    if (IS_WEB) return;
     scroller.classList.add("route-header-fade");
     scroller.style.setProperty("--route-header-fade", `${FADE_EDGE}px`);
     return () => {
@@ -188,17 +191,28 @@ function HomePage() {
   return (
     <div
       ref={pageRef}
-      className="flex flex-col px-6 pb-6"
-      style={{ paddingTop: FADE_EDGE - 12 }}
+      className={IS_WEB ? "flex flex-col" : "flex flex-col px-6 pb-6"}
+      style={IS_WEB ? undefined : { paddingTop: FADE_EDGE - 12 }}
     >
-      {slot ? createPortal(header, slot) : null}
+      {IS_WEB ? (
+        <>
+          <WaveChips
+            onRefresh={() => void refresh()}
+            onConfigure={() => setConfiguring(true)}
+            refreshing={isFetching}
+          />
+          <WaveQuick />
+        </>
+      ) : slot ? (
+        createPortal(header, slot)
+      ) : null}
       <HomeConfigureDialog
         open={configuring}
         onOpenChange={setConfiguring}
         titles={loadedTitles}
       />
 
-      <div className="flex flex-col gap-8 pt-3">
+      <div className={IS_WEB ? "flex flex-col" : "flex flex-col gap-8 pt-3"}>
         {error ? (
           <div className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
             <AlertCircleIcon className="size-5 shrink-0 text-destructive" />
