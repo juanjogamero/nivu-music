@@ -261,10 +261,9 @@ export function TrackList({
   // container size the column to its own content (e.g. the word
   // "Duration" vs. "3:32") and the columns would visually drift apart.
   const gridTemplate = [
-    "minmax(0,2fr)", // TRACK (thumb/index + title) — 2x weight so long
-    // titles get the breathing room before truncation
-    "minmax(0,1fr)", // ARTIST
-    showAlbum ? "minmax(0,1fr)" : null, // ALBUM
+    // TRACK: miniatura/número + título y, debajo, los artistas (como Spotify).
+    "minmax(0,3fr)",
+    showAlbum ? "minmax(0,2fr)" : null, // ALBUM
     showPlays ? "5rem" : "3.5rem", // DURATION or PLAYS — plays is wider
     wideActions ? "5.75rem" : "4rem", // ACTIONS (rating buttons + more)
   ]
@@ -440,7 +439,7 @@ const TrackRow = memo(function TrackRow({
         // outline-none: a Shift held down counts as keyboard input to
         // the focus-visible heuristic, so a Shift-click would otherwise
         // draw the UA focus ring on the row it pressed.
-        "group grid cursor-pointer items-center gap-3 rounded-lg p-2 outline-none transition-colors",
+        "sp-track group grid cursor-pointer items-center gap-3 rounded-lg p-2 outline-none transition-colors",
         // Selected: a neutral wash on the row, and the cover (or the
         // index) carries an accent check, the way photo pickers mark
         // a selection. No accent on the row itself, so the playing
@@ -539,46 +538,47 @@ const TrackRow = memo(function TrackRow({
             </div>
           )}
         </div>
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className={cn(
-              "truncate text-sm font-medium",
-              isActive && "text-brand font-bold",
+        <div className="flex min-w-0 flex-col justify-center gap-0.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={cn(
+                "truncate text-sm font-medium",
+                isActive && "text-brand font-bold",
+              )}
+            >
+              {t.title}
+            </span>
+            {t.explicit ? <ExplicitBadge /> : null}
+            {videoSourceSelected ? <VideoSourceBadge /> : null}
+          </div>
+          <div className="sp-track-artists flex min-w-0 items-center gap-1 truncate text-[13px] text-muted-foreground">
+            {t.artists?.length ? (
+              t.artists.map((a, i) => (
+                <span key={`${a.id ?? a.name}-${i}`} className="truncate">
+                  {a.id ? (
+                    <Link
+                      to="/artist/$id"
+                      params={{ id: a.id }}
+                      className="hover:text-foreground hover:underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {a.name}
+                    </Link>
+                  ) : (
+                    a.name
+                  )}
+                  {i < (t.artists?.length ?? 0) - 1 ? ", " : ""}
+                </span>
+              ))
+            ) : (
+              <span className="truncate">{t.subtitle ?? ""}</span>
             )}
-          >
-            {t.title}
-          </span>
-          {t.explicit ? <ExplicitBadge /> : null}
-          {videoSourceSelected ? <VideoSourceBadge /> : null}
+          </div>
         </div>
       </div>
 
-      <div className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
-        {t.artists?.length ? (
-          t.artists.map((a, i) => (
-            <span key={`${a.id ?? a.name}-${i}`} className="truncate">
-              {a.id ? (
-                <Link
-                  to="/artist/$id"
-                  params={{ id: a.id }}
-                  className="hover:text-foreground hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {a.name}
-                </Link>
-              ) : (
-                a.name
-              )}
-              {i < (t.artists?.length ?? 0) - 1 ? ", " : ""}
-            </span>
-          ))
-        ) : (
-          <span className="truncate">{t.subtitle ?? ""}</span>
-        )}
-      </div>
-
       {showAlbum ? (
-        <div className="min-w-0 truncate text-sm text-muted-foreground">
+        <div className="sp-track-album min-w-0 truncate text-sm text-muted-foreground">
           {t.album ? (
             t.albumId ? (
               <Link
@@ -596,11 +596,11 @@ const TrackRow = memo(function TrackRow({
         </div>
       ) : null}
 
-      <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+      <span className="sp-track-dur shrink-0 text-right text-xs tabular-nums text-muted-foreground">
         {showPlays ? formatPlays(t.playCount) : formatDuration(t.duration)}
       </span>
 
-      <div className="flex shrink-0 items-center justify-end">
+      <div className="sp-track-actions flex shrink-0 items-center justify-end">
         <LikeDislikeButtons videoId={t.id} track={t} compact hideUnlessLiked />
         <TrackMoreMenu
           item={t}

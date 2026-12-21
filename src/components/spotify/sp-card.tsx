@@ -37,7 +37,7 @@ function RoundPlay({
     }
   };
   return (
-    <button type="button" aria-label={label} className="roundPlay" onClick={(e) => void click(e)}>
+    <button type="button" aria-label={label} className="sp-fab" onClick={(e) => void click(e)}>
       {busy ? <Loader2 className="animate-spin" /> : playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
     </button>
   );
@@ -64,8 +64,8 @@ function AlbumPlay({ albumId, title }: { albumId: string; title: string }) {
   return <RoundPlay label={`Reproducir ${title}`} onPlay={() => play(false)} />;
 }
 
-/** Tarjeta de WAVE (`.card`) con el comportamiento de las tarjetas de NIVU. */
-export function WaveCard({ item }: { item: ShelfItem }) {
+/** Tarjeta de carrusel al estilo Spotify (portada, botón de reproducir flotante, título y subtítulo). */
+export function SpCard({ item }: { item: ShelfItem }) {
   const nowId = usePlaybackStore((s) => currentTrack(s)?.videoId);
   const playing = usePlaybackStore((s) => s.playing);
   const sub = subtitleOf(item);
@@ -74,7 +74,7 @@ export function WaveCard({ item }: { item: ShelfItem }) {
       thumbnails={item.thumbnails}
       alt=""
       round={item.round}
-      className={"art" + (item.round ? " round" : "")}
+      className={"sp-card-img" + (item.round ? " is-round" : "")}
       targetSize={256}
       highRes
     />
@@ -85,15 +85,15 @@ export function WaveCard({ item }: { item: ShelfItem }) {
       {item.explicit ? <ExplicitBadge /> : null}
     </>
   );
-  const subEl = sub ? <span className="artist">{sub}</span> : null;
+  const subEl = sub ? <span className="sp-card-sub">{sub}</span> : null;
 
   if (item.kind === "artist") {
     return (
-      <article className="card">
-        <Link to="/artist/$id" params={{ id: item.id }} className="artBox" activeProps={{ className: "" }}>
+      <article className="sp-card is-artist">
+        <Link to="/artist/$id" params={{ id: item.id }} className="sp-card-art" activeProps={{ className: "" }}>
           {art}
         </Link>
-        <Link to="/artist/$id" params={{ id: item.id }} className="one" activeProps={{ className: "" }}>
+        <Link to="/artist/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
           {title}
         </Link>
         {subEl}
@@ -102,14 +102,14 @@ export function WaveCard({ item }: { item: ShelfItem }) {
   }
   if (item.kind === "album") {
     return (
-      <article className="card">
-        <div className="artBox">
+      <article className="sp-card">
+        <div className="sp-card-art">
           <Link to="/album/$id" params={{ id: item.id }} activeProps={{ className: "" }}>
             {art}
           </Link>
           <AlbumPlay albumId={item.id} title={item.title} />
         </div>
-        <Link to="/album/$id" params={{ id: item.id }} className="one" activeProps={{ className: "" }}>
+        <Link to="/album/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
           {title}
         </Link>
         {subEl}
@@ -118,14 +118,14 @@ export function WaveCard({ item }: { item: ShelfItem }) {
   }
   if (item.kind === "playlist" && !item.playableVideoId) {
     return (
-      <article className="card">
-        <div className="artBox">
+      <article className="sp-card">
+        <div className="sp-card-art">
           <Link to="/playlist/$id" params={{ id: item.id }} activeProps={{ className: "" }}>
             {art}
           </Link>
           <PlaylistPlay id={item.id} title={item.title} />
         </div>
-        <Link to="/playlist/$id" params={{ id: item.id }} className="one" activeProps={{ className: "" }}>
+        <Link to="/playlist/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
           {title}
         </Link>
         {subEl}
@@ -142,11 +142,11 @@ export function WaveCard({ item }: { item: ShelfItem }) {
   return (
     <TrackContextMenu item={song}>
       <article
-        className="card"
+        className={"sp-card" + (current ? " is-current" : "")}
         onPointerEnter={() => warmOne(song)}
         onTouchStart={() => warmOne(song)}
       >
-        <div className="artBox">
+        <div className="sp-card-art">
           <button type="button" aria-label={`Reproducir ${song.title}`} onClick={play}>
             {art}
           </button>
@@ -156,7 +156,7 @@ export function WaveCard({ item }: { item: ShelfItem }) {
             onPlay={() => (current ? usePlaybackStore.getState().toggle() : play())}
           />
         </div>
-        <button type="button" className="one" onClick={play}>
+        <button type="button" className="sp-card-title" onClick={play}>
           {title}
         </button>
         {subEl}

@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Home,
+  LogOut,
+  Plus,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { SpBrand, SpIcon, SpLink } from "@/components/spotify/sp-bits";
+import { useAuth } from "@/hooks/useAuth";
+import { isGuestUid } from "@/lib/guest";
+import { IS_WEB, WEB_AUDIO } from "@/lib/platform";
+import { openSettings } from "@/lib/store/settings-dialog";
+
+const TAB_TITLES: Record<string, string> = {
+  "/search": "Buscar",
+  "/library": "Tu biblioteca",
+  "/explore": "Explorar",
+  "/new-releases": "Novedades",
+  "/dj": "Mini DJ",
+  "/charts": "Listas",
+  "/moods": "Géneros y estados de ánimo",
+};
+
+/** Avatar con el menú de cuenta (Ajustes, cambiar de perfil / cerrar sesión). */
+function Account({ align = "right" }: { align?: "left" | "right" }) {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const name = user?.displayName || user?.email || "Invitado";
+  const guest = isGuestUid(user?.uid);
+  const signOut = async () => {
+    setOpen(false);
+    try {
+      await logout();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div className="sp-account">
+      <button
+        type="button"
+        className="sp-avatar"
+        aria-label={`${name}: menú de cuenta`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </button>
+      {open && (
+        <>
+          <button type="button" aria-label="Cerrar menú" className="sp-scrim" onClick={() => setOpen(false)} />
+          <div className={"sp-menu" + (align === "left" ? " is-left" : "")} role="menu">
+            <div className="sp-menu-head">
+              <span className="sp-avatar is-big">{name.slice(0, 1).toUpperCase()}</span>
+              <span>
+                <b>{name}</b>
+                <small>{guest ? "Perfil de este dispositivo" : "Cuenta"}</small>
+              </span>
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                openSettings();
+              }}
+            >
+              <Settings /> Ajustes
+            </button>
+            <button type="button" role="menuitem" onClick={() => void signOut()}>
+              {guest ? <Users /> : <LogOut />}
+              {guest ? "Cambiar de perfil" : "Cerrar sesión"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Cabecera de escritorio: marca, inicio + buscador centrados y accesos a la derecha. */
+export function SpHeader() {
+  const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const urlQuery = useRouterState({
+    select: (s) => (s.location.pathname === "/search" ? String((s.location.search as { q?: string }).q ?? "") : ""),
+  });
+  const [value, setValue] = useState(urlQuery);
+  const ref = useRef<HTMLInputElement>(null);
+  const dj = !(IS_WEB && !WEB_AUDIO);
+
+  useEffect(() => setValue(urlQuery), [urlQuery]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        ref.current?.focus();
+        ref.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = value.trim();
+    if (!q) return;
+    void router.navigate({ to: "/search", search: { q } });
+    ref.current?.blur();
+  };
+
+  return (
+    <header className="sp-top">
+      <div className="sp-top-left">
+        <SpLink to="/" aria-label="Inicio de NIVU Music">
+          <SpBrand />
+        </SpLink>
+        <div className="sp-history">
+          <SpIcon title="Atrás" className="is-sm" onClick={() => router.history.back()}>
+            <ChevronLeft />
+          </SpIcon>
+          <SpIcon title="Adelante" className="is-sm" onClick={() => router.history.forward()}>
+            <ChevronRight />
+          </SpIcon>
+        </div>
+      </div>
+      <div className="sp-top-center">
+        <SpLink to="/" className={"sp-home" + (pathname === "/" ? " is-on" : "")} aria-label="Inicio" title="Inicio">
+          <Home fill={pathname === "/" ? "currentColor" : "none"} />
+        </SpLink>
+        <form className="sp-search" role="search" onSubmit={submit}>
+          <Search aria-hidden="true" />
+          <input
+            ref={ref}
+            type="search"
+            enterKeyHint="search"
+            placeholder="¿Qué quieres escuchar?"
+            aria-label="Buscar música"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <kbd>Ctrl K</kbd>
+          <span className="sp-search-sep" aria-hidden="true" />
+          <SpLink
+            to="/explore"
+            className={"sp-browse" + (pathname.startsWith("/explore") ? " is-on" : "")}
+            aria-label="Explorar"
+            title="Explorar"
+          >
+            <Compass />
+          </SpLink>
+        </form>
+      </div>
+      <div className="sp-top-right">
+        <SpLink
+          to="/new-releases"
+          className={"sp-pill" + (pathname.startsWith("/new-releases") ? " is-on" : "")}
+        >
+          <Sparkles /> Novedades
+        </SpLink>
+        {dj && (
+          <SpLink to="/dj" className={"sp-pill" + (pathname.startsWith("/dj") ? " is-on" : "")}>
+            <SlidersHorizontal /> Mini DJ
+          </SpLink>
+        )}
+        <Account />
+      </div>
+    </header>
+  );
+}
+
+/** Barra superior móvil: avatar + título de la pestaña, o «atrás» en páginas interiores. */
+export function SpMobileTop() {
+  const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const libDetail = useRouterState({
+    select: (s) => {
+      const q = s.location.search as { view?: string; pl?: string };
+      return s.location.pathname === "/library" && !!(q.view || q.pl);
+    },
+  });
+  const tab = (pathname === "/" || pathname in TAB_TITLES) && !libDetail;
+  if (pathname === "/") return null; // Inicio pinta su propia fila (avatar + chips)
+  return (
+    <div className={"sp-mtop" + (tab ? "" : " is-inner")}>
+      {tab ? (
+        <>
+          <Account align="left" />
+          <h1>{TAB_TITLES[pathname]}</h1>
+          {pathname === "/library" && (
+            <SpLink to="/library" search={{ create: "1" }} className="sp-ic sp-mtop-add" aria-label="Crear playlist" title="Crear playlist">
+              <Plus />
+            </SpLink>
+          )}
+        </>
+      ) : (
+        <SpIcon title="Atrás" className="sp-back" onClick={() => router.history.back()}>
+          <ChevronLeft />
+        </SpIcon>
+      )}
+    </div>
+  );
+}
+
+export { Account as SpAccount };

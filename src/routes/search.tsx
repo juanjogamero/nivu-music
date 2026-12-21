@@ -12,6 +12,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { IS_WEB } from "@/lib/platform";
 import { warmItems } from "@/lib/prefetch";
 import {
   fetchSearch,
@@ -65,6 +66,14 @@ const FILTERS: SearchFilter[] = [
   "playlists",
   "videos",
 ];
+const FILTER_LABELS: Record<SearchFilter, string> = {
+  all: "Todo",
+  songs: "Canciones",
+  albums: "Álbumes",
+  artists: "Artistas",
+  playlists: "Playlists",
+  videos: "Vídeos",
+};
 const HISTORY_LIMIT = 5;
 
 function useDebounced<T>(value: T, ms = 300): T {
@@ -99,7 +108,7 @@ function SearchPage() {
       </div>
 
       <div className="flex flex-col gap-3">
-        <SearchField filter={filter} urlQ={q} className="w-full" />
+        <SearchField filter={filter} urlQ={q} className="sp-search-page-field w-full" />
         <div className="flex items-center gap-3">
           <FilterBar filter={filter} />
         </div>
@@ -132,14 +141,19 @@ function FilterChip({
       onClick={() =>
         navigate({ search: (s) => ({ ...s, filter }), replace: true })
       }
-      className={cn(
-        "cursor-pointer rounded-full border px-3.5 py-1 text-sm font-medium transition-colors",
-        active
-          ? "border-transparent bg-foreground text-background"
-          : "border-input bg-transparent text-foreground hover:bg-black/5 dark:bg-input/30 dark:hover:bg-white/15",
-      )}
+      aria-pressed={active}
+      className={
+        IS_WEB
+          ? "sp-chip" + (active ? " is-on" : "")
+          : cn(
+              "cursor-pointer rounded-full border px-3.5 py-1 text-sm font-medium transition-colors",
+              active
+                ? "border-transparent bg-foreground text-background"
+                : "border-input bg-transparent text-foreground hover:bg-black/5 dark:bg-input/30 dark:hover:bg-white/15",
+            )
+      }
     >
-      {filter.charAt(0).toUpperCase() + filter.slice(1)}
+      {FILTER_LABELS[filter]}
     </button>
   );
 }
@@ -294,7 +308,7 @@ function AllResults({ data }: { data: SearchResults }) {
             replace
             className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            Show all
+            Mostrar todo
             <ChevronRightIcon className="size-4" />
           </Link>
         );

@@ -7,7 +7,8 @@ import { useYoutubeEngine, YoutubePlayerPanel } from "@/lib/youtube-engine";
 import { MobilePlayerBar, MobileTabBar } from "@/components/layout/mobile-chrome";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { WaveLayout } from "@/components/wave/wave-layout";
+import { SpLayout, SpScroller } from "@/components/spotify/sp-layout";
+import { SpNowPlaying } from "@/components/spotify/sp-now-playing";
 import { TopBar } from "@/components/layout/top-bar";
 import { PlayerBar } from "@/components/layout/player-bar";
 import { PlayerBarBottom } from "@/components/layout/player-bar-bottom";
@@ -228,17 +229,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {IS_WEB ? (
           <>
-            <WaveLayout hasTrack={hasTrack}>
+            <SpLayout hasTrack={hasTrack}>
               <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <EntityPageHeader />
                 <div
                   data-route-header-slot
                   className="pointer-events-none absolute inset-x-0 top-0 z-20 [&>*]:pointer-events-auto"
                 />
-                <EntityScroller mainRef={mainRef}>{children}</EntityScroller>
+                <SpScroller mainRef={mainRef}>{children}</SpScroller>
               </div>
-            </WaveLayout>
-            <FullscreenPlayer />
+            </SpLayout>
+            {isMobile ? <SpNowPlaying /> : <FullscreenPlayer />}
             {YOUTUBE_FALLBACK && <YoutubePlayerPanel />}
             <SettingsDialog />
             <WhatsNewDialog />

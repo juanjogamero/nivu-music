@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchHomeFeedPage } from "@/lib/innertube/home";
-import { WaveChips, WaveQuick } from "@/components/wave/wave-home-top";
+import { SpHomeChips, SpQuickGrid } from "@/components/spotify/sp-home-top";
 import { IS_WEB } from "@/lib/platform";
 import { fetchForYouShelf } from "@/lib/recommendations";
 import { useAuth } from "@/hooks/useAuth";
@@ -200,17 +200,17 @@ function HomePage() {
   return (
     <div
       ref={pageRef}
-      className={IS_WEB ? "flex flex-col" : "flex flex-col px-6 pb-6"}
+      className={IS_WEB ? "sp-home-page flex flex-col" : "flex flex-col px-6 pb-6"}
       style={IS_WEB ? undefined : { paddingTop: FADE_EDGE - 12 }}
     >
       {IS_WEB ? (
         <>
-          <WaveChips
+          <SpHomeChips
             onRefresh={() => void refresh()}
             onConfigure={() => setConfiguring(true)}
             refreshing={isFetching}
           />
-          <WaveQuick />
+          <SpQuickGrid />
         </>
       ) : slot ? (
         createPortal(header, slot)

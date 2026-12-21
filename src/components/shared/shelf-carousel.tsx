@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ShelfCard } from "@/components/shared/shelf-card";
-import { WaveCard } from "@/components/wave/wave-card";
-import { WIcon } from "@/components/wave/wave-bits";
+import { SpCard } from "@/components/spotify/sp-card";
+import { SpIcon } from "@/components/spotify/sp-bits";
 import type { Shelf } from "@/lib/innertube/types";
 
 type Props = {
@@ -51,7 +51,8 @@ export function ShelfCarousel({ shelf, action }: Props) {
     let pointerId = 0;
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      // Solo ratón: en táctil manda el desplazamiento nativo (más fluido y con inercia).
+      if (e.button !== 0 || e.pointerType !== "mouse") return;
       isDown = true;
       dragging = false;
       startX = e.clientX;
@@ -122,31 +123,32 @@ export function ShelfCarousel({ shelf, action }: Props) {
   };
 
   return (
-    <section className="railWrap">
-      <div className="line">
+    <section className="sp-rail-wrap" aria-label={shelf.title}>
+      <div className="sp-rail-head">
         <h2>{shelf.title}</h2>
         {action ? (
           <div className="shrink-0">{action}</div>
         ) : shelf.items.length > 4 ? (
-          <div className="arrows">
+          <div className="sp-rail-arrows">
             {([-1, 1] as const).map((n) => (
-              <WIcon
+              <SpIcon
                 key={n}
-                title={n === 1 ? `Ver más ${shelf.title}` : `Volver en ${shelf.title}`}
+                className="is-sm is-filled"
+                title={n === 1 ? `Ver más de ${shelf.title}` : `Volver en ${shelf.title}`}
                 onClick={() => scrollBy(n)}
               >
-                {n === 1 ? <ArrowRight /> : <ArrowLeft />}
-              </WIcon>
+                {n === 1 ? <ChevronRight /> : <ChevronLeft />}
+              </SpIcon>
             ))}
           </div>
         ) : null}
       </div>
-      <div className="rail" ref={scrollRef}>
+      <div className="sp-rail" ref={scrollRef}>
         {shelf.items.map((item) =>
           item.kind === "category" ? (
             <ShelfCard key={`${item.kind}:${item.id}`} item={item} />
           ) : (
-            <WaveCard key={`${item.kind}:${item.id}`} item={item} />
+            <SpCard key={`${item.kind}:${item.id}`} item={item} />
           ),
         )}
       </div>

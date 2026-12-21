@@ -1,3 +1,4 @@
+import { IS_WEB } from "@/lib/platform";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircleIcon } from "lucide-react";
@@ -60,7 +61,9 @@ function AlbumPageView() {
 
   const metadataParts = [
     data.year,
-    data.trackCount ? `${data.trackCount} songs` : undefined,
+    data.trackCount
+      ? `${data.trackCount} ${data.trackCount === 1 ? "canción" : "canciones"}`
+      : undefined,
     data.duration,
   ].filter(Boolean) as string[];
 
@@ -93,9 +96,21 @@ function AlbumPageView() {
             usePlaybackStore.getState().setShuffle(true);
           }
         }}
+        subtitle={
+          IS_WEB && subtitleParts.length > 0 ? (
+            <>
+              {subtitleParts.map((node, i) => (
+                <span key={i}>
+                  {node}
+                  {i < subtitleParts.length - 1 ? ", " : ""}
+                </span>
+              ))}
+            </>
+          ) : undefined
+        }
         actions={<AlbumMoreMenu album={data} />}
       />
-      {subtitleParts.length > 0 ? (
+      {!IS_WEB && subtitleParts.length > 0 ? (
         <p className="-mt-4 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
           {subtitleParts.map((node, i) => (
             <span key={i} className="inline-flex items-center gap-1">

@@ -1,5 +1,3 @@
-@layer theme, base, wave, components, utilities;
-@import "./design/wave-port.css" layer(wave);
 @import "tailwindcss";
 @import "tw-animate-css";
 
