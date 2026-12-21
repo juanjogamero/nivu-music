@@ -60,10 +60,12 @@ const inflight = new Map();
 let active = 0;
 const waiting = [];
 
-// Vaciar el contenido (no la carpeta: en Docker es un punto de montaje y no se puede borrar).
 await fsp.mkdir(CACHE_DIR, { recursive: true });
+// La caché es persistente (volumen): solo se limpian restos de descargas a medias.
 for (const name of await fsp.readdir(CACHE_DIR)) {
-  await fsp.rm(path.join(CACHE_DIR, name), { recursive: true, force: true });
+  if (name.startsWith(".dl-") || name.endsWith(".part")) {
+    await fsp.rm(path.join(CACHE_DIR, name), { recursive: true, force: true });
+  }
 }
 
 const filePath = (id) => path.join(CACHE_DIR, `${id}.webm`);
@@ -86,15 +88,20 @@ function releaseSlot() {
 // reciba siempre un Content-Length y soporte Range).
 const live = new Map();
 
-// Cola de precarga (ver /prefetch): una extracción cada vez y nunca mientras
-// haya una descarga pedida por el usuario.
+// Cola de precarga (ver /prefetch): hasta PREFETCH_CONC extracciones a la vez y
+// nunca mientras haya una descarga pedida por el usuario (la CPU es lo escaso).
+const PREFETCH_CONC = Number(env.PREFETCH_CONC || 2);
 const prefetchQueue = [];
+const prefetching = new Set();
 function pumpPrefetch() {
-  while (prefetchQueue.length && active === 0 && inflight.size === 0) {
+  while (prefetchQueue.length && prefetching.size < PREFETCH_CONC && inflight.size === prefetching.size) {
     const id = prefetchQueue.shift();
-    if (fs.existsSync(filePath(id))) continue;
-    void download(id);
-    return;
+    if (fs.existsSync(filePath(id)) || inflight.has(id)) continue;
+    prefetching.add(id);
+    void download(id).finally(() => {
+      prefetching.delete(id);
+      pumpPrefetch();
+    });
   }
 }
 
@@ -514,8 +521,12 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(file)) return text(200, "ok");
       // La precarga va de una en una y solo con el servidor libre: varias extracciones
       // a la vez se pelean por la CPU y retrasan la canción que se está pidiendo de verdad.
-      if (!inflight.has(id) && !prefetchQueue.includes(id) && prefetchQueue.length < 12) {
-        prefetchQueue.push(id);
+      if (!inflight.has(id)) {
+        const qi = prefetchQueue.indexOf(id);
+        if (qi >= 0) prefetchQueue.splice(qi, 1); // se recoloca (p. ej. como urgente)
+        if (url.searchParams.get("p") === "1") prefetchQueue.unshift(id);
+        else if (prefetchQueue.length < 80) prefetchQueue.push(id);
+        if (prefetchQueue.length > 80) prefetchQueue.length = 80;
         pumpPrefetch();
       }
       return text(202, "en cola");
@@ -523,6 +534,7 @@ const server = http.createServer(async (req, res) => {
     if (!fs.existsSync(file)) {
       const qi = prefetchQueue.indexOf(id);
       if (qi >= 0) prefetchQueue.splice(qi, 1);
+      prefetching.delete(id); // si ya se estaba precargando, ahora es una petición real
       const job = download(id);
       const entry = live.get(id);
       if (entry) {

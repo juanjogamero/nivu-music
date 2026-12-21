@@ -8,14 +8,16 @@ services:
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
       SESSION_DAYS: ${SESSION_DAYS:-90}
       YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node}
+      CACHE_MAX_MB: ${CACHE_MAX_MB:-6144}
+      CACHE_TTL_MIN: ${CACHE_TTL_MIN:-43200}
       YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
     ports:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
     volumes:
       - ./cookies.txt:/run/cookies.txt:ro   # crea el fichero antes: `touch cookies.txt`
+      - audio-cache:/cache                  # audio ya resuelto: persiste entre reinicios (canciones instantáneas)
       - ytdlp-cache:/home/node/.cache       # caché de yt-dlp (firmas de YouTube): sobrevive a reinicios
-    tmpfs:
-      - /cache:size=2g,uid=1000
 
 volumes:
   ytdlp-cache:
+  audio-cache:

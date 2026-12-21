@@ -100,8 +100,9 @@ function HomePage() {
   const firstShelf = shelves[0];
   const secondShelf = shelves[1];
   useEffect(() => {
-    if (firstShelf) warmItems(firstShelf.items, 4);
-    if (secondShelf) warmItems(secondShelf.items, 2);
+    // Se pide al revés (la última primero) porque cada petición urgente va delante en la cola.
+    if (secondShelf) warmItems(secondShelf.items, 4);
+    if (firstShelf) warmItems(firstShelf.items, 8);
   }, [firstShelf, secondShelf]);
   const [configuring, setConfiguring] = useState(false);
   const queryClient = useQueryClient();

@@ -12,6 +12,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { warmItems } from "@/lib/prefetch";
 import {
   fetchSearch,
   GROUP_FILTER,
@@ -253,6 +254,12 @@ function AllResults({ data }: { data: SearchResults }) {
       loading: enrich[i].isLoading,
     };
   });
+
+  // Deja listas las primeras canciones de la búsqueda: lo habitual es pulsar una de ellas.
+  const songsSection = sections.find((s) => s.filter === "songs");
+  useEffect(() => {
+    warmItems([...(topResult ? [topResult] : []), ...(songsSection?.items ?? [])], 5);
+  }, [topResult, songsSection?.items]);
 
   const hasAny = Boolean(topResult) || sections.some((s) => s.items.length > 0);
   const stillLoading = sections.some((s) => s.loading);
