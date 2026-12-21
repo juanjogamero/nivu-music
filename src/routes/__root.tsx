@@ -12,6 +12,7 @@ import { FirebaseLibraryProvider } from "@/hooks/useLibrary";
 import { Toaster } from "@/components/ui/sonner";
 import { Loader2Icon } from "lucide-react";
 import { firebaseConfigured } from "@/firebase/config";
+import { ProfilePicker } from "@/components/profile-picker";
 
 type RouterContext = {
   queryClient: QueryClient;
@@ -37,14 +38,6 @@ function RootLayout() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
-  // Con acceso por contraseña y sin cuentas en la nube, la contraseña ya es la
-  // cuenta: se entra directamente como invitado local.
-  useEffect(() => {
-    if (ACCESS_REQUIRED && session && !firebaseConfigured && !loading && !user) {
-      continueAsGuest();
-    }
-  }, [session, loading, user, continueAsGuest]);
-
   if (locked) {
     return (
       <>
@@ -66,6 +59,9 @@ function RootLayout() {
             <Outlet />
           </AppShell>
         </FirebaseLibraryProvider>
+      ) : !firebaseConfigured ? (
+        // Sin cuentas en la nube: cada persona elige su perfil local.
+        <ProfilePicker />
       ) : (
         <LoginShell>
           <span className="nivu-eyebrow">BIENVENIDO</span>

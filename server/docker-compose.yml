@@ -7,6 +7,7 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
       SESSION_DAYS: ${SESSION_DAYS:-90}
+      YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node}
       YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
     ports:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx

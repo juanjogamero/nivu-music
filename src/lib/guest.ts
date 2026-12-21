@@ -1,21 +1,58 @@
 import type { User } from "firebase/auth";
 
 /**
- * Modo invitado: usa la biblioteca solo en este dispositivo, sin cuenta ni
- * Firebase. Sirve para probar la aplicación y para instalaciones sin servidor.
+ * Perfiles locales: sin cuentas en la nube cada persona elige su perfil
+ * (p. ej. Juanjo o Raúl) y tiene su propia biblioteca, historial y
+ * recomendaciones en este dispositivo. Los nombres se configuran con
+ * VITE_PROFILES="Juanjo,Raúl".
  */
-export const GUEST_UID = "guest-local";
+export const PROFILES: string[] = (import.meta.env.VITE_PROFILES || "Juanjo,Raúl")
+  .split(",")
+  .map((n: string) => n.trim())
+  .filter(Boolean)
+  .slice(0, 6);
+
+/** Uid del invitado de versiones anteriores: su biblioteca pasa al primer perfil. */
+export const LEGACY_GUEST_UID = "guest-local";
+
 const STORAGE_KEY = "nivu-guest";
+const PROFILE_KEY = "nivu-profile";
 const EVENT = "nivu-guest-change";
 
-export const GUEST_USER = {
-  uid: GUEST_UID,
-  displayName: "Invitado",
-  email: null,
-  isAnonymous: true,
-} as unknown as User;
+const slug = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "perfil";
 
-export const isGuestUid = (uid: string | undefined | null) => uid === GUEST_UID;
+export const profileUid = (name: string) => `guest-${slug(name)}`;
+
+export const isGuestUid = (uid: string | undefined | null) =>
+  !!uid && uid.startsWith("guest-");
+
+export function getProfile(): string | null {
+  try {
+    const name = window.localStorage.getItem(PROFILE_KEY);
+    if (name && PROFILES.includes(name)) return name;
+    // Instalaciones anteriores (invitado único): pasan al primer perfil.
+    if (window.localStorage.getItem(STORAGE_KEY) === "1") return PROFILES[0] ?? null;
+  } catch {
+    /* sin almacenamiento */
+  }
+  return null;
+}
+
+export function currentGuestUser(): User {
+  const name = getProfile() ?? PROFILES[0] ?? "Invitado";
+  return {
+    uid: profileUid(name),
+    displayName: name,
+    email: null,
+    isAnonymous: true,
+  } as unknown as User;
+}
 
 export function isGuestEnabled(): boolean {
   try {
@@ -33,6 +70,16 @@ export function setGuestEnabled(on: boolean): void {
     /* modo privado: el invitado dura solo esta sesión */
   }
   window.dispatchEvent(new Event(EVENT));
+}
+
+/** Elige perfil y entra con él. */
+export function selectProfile(name: string): void {
+  try {
+    window.localStorage.setItem(PROFILE_KEY, name);
+  } catch {
+    /* modo privado */
+  }
+  setGuestEnabled(true);
 }
 
 export function onGuestChange(callback: () => void): () => void {

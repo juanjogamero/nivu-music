@@ -10,6 +10,8 @@
  * controles nativos) responden con valores vacíos.
  */
 import { createStore, get, set } from "idb-keyval";
+import { getActiveUid, onActiveUidChange } from "@/lib/active-user";
+import { LEGACY_GUEST_UID, PROFILES, profileUid } from "@/lib/guest";
 
 type Status = "pending_create" | "pending_update" | "pending_delete" | "synced";
 
@@ -70,7 +72,7 @@ interface Db {
 type Args = Record<string, any>;
 
 const store = createStore("nivu-music-web", "library");
-const DB_KEY = "db-v1";
+const LEGACY_KEY = "db-v1";
 const emptyDb = (): Db => ({
   tracks: {},
   entities: {},
@@ -79,23 +81,61 @@ const emptyDb = (): Db => ({
   locks: {},
 });
 
+// Cada usuario (cuenta o perfil) tiene su propia base: "db-v1:<uid>".
+// La base única de versiones anteriores pasa al primer perfil.
+const dbKeyFor = (uid: string) => `${LEGACY_KEY}:${uid || "sin-usuario"}`;
+const isLegacyOwner = (uid: string) =>
+  uid === LEGACY_GUEST_UID || (PROFILES[0] !== undefined && uid === profileUid(PROFILES[0]));
+
 let dbPromise: Promise<Db> | null = null;
+let dbKey = dbKeyFor(getActiveUid());
+let currentDb: Db | null = null;
+// A qué usuario pertenece cada base cargada (un guardado tardío no debe cruzarse).
+const owners = new WeakMap<Db, string>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+onActiveUidChange((uid) => {
+  // Guarda lo pendiente del usuario anterior y empieza con el nuevo.
+  if (saveTimer && currentDb) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    void set(dbKey, currentDb, store).catch(() => {});
+  }
+  dbKey = dbKeyFor(uid);
+  dbPromise = null;
+  currentDb = null;
+});
 
 function loadDb(): Promise<Db> {
   if (!dbPromise) {
-    dbPromise = get<Db>(DB_KEY, store)
-      .then((value) => ({ ...emptyDb(), ...(value ?? {}) }))
-      .catch(() => emptyDb());
+    const key = dbKey;
+    const uid = getActiveUid();
+    dbPromise = get<Db>(key, store)
+      .then(async (value) => {
+        if (value === undefined && isLegacyOwner(uid)) {
+          value = await get<Db>(LEGACY_KEY, store);
+        }
+        const db = { ...emptyDb(), ...(value ?? {}) };
+        owners.set(db, key);
+        if (key === dbKey) currentDb = db;
+        return db;
+      })
+      .catch(() => {
+        const db = emptyDb();
+        owners.set(db, key);
+        return db;
+      });
   }
   return dbPromise;
 }
 
 function scheduleSave(db: Db) {
   if (saveTimer) clearTimeout(saveTimer);
+  const key = owners.get(db) ?? dbKey;
+  if (key === dbKey) currentDb = db;
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    void set(DB_KEY, db, store).catch(() => {});
+    void set(key, db, store).catch(() => {});
   }, 150);
 }
 

@@ -7,16 +7,22 @@ import {
   onAuthChange,
   register as firebaseRegister,
 } from "@/firebase/auth";
+import { setActiveUid } from "@/lib/active-user";
 import {
-  GUEST_USER,
+  currentGuestUser,
   isGuestEnabled,
   onGuestChange,
   setGuestEnabled,
 } from "@/lib/guest";
 
 export function useAuth() {
-  const resolve = (firebaseUser: User | null): User | null =>
-    firebaseUser ?? (isGuestEnabled() ? GUEST_USER : null);
+  const resolve = (firebaseUser: User | null): User | null => {
+    const resolved =
+      firebaseUser ?? (isGuestEnabled() ? currentGuestUser() : null);
+    // El almacén local se separa por usuario antes de que nadie lo lea.
+    if (resolved) setActiveUid(resolved.uid);
+    return resolved;
+  };
   const [user, setUser] = useState<User | null>(() => resolve(getCurrentUser()));
   const [loading, setLoading] = useState(true);
 

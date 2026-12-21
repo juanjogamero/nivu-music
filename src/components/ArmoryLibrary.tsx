@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isGuestUid } from "@/lib/guest";
 import { useAuth } from "@/hooks/useAuth";
 import { useLibrary } from "@/hooks/useLibrary";
 import type { SavedPlaylist } from "@/firebase/library";
@@ -200,11 +201,14 @@ function LibraryContent() {
         <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight">Biblioteca</h1>
           <p className="mt-1 truncate text-sm text-muted-foreground">
+            {isGuestUid(user.uid) && user.displayName
+              ? `Perfil de ${user.displayName} · `
+              : ""}
             Tus canciones, listas, álbumes y artistas guardados en NIVU Music.
           </p>
         </div>
         <Button onClick={() => void signOut()} variant="outline" size="sm">
-          Cerrar sesión
+          {isGuestUid(user.uid) ? "Cambiar de perfil" : "Cerrar sesión"}
         </Button>
       </header>
 

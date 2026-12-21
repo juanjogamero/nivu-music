@@ -235,3 +235,37 @@
     max-width: none;
   }
 }
+
+/* ── Selector de perfil ────────────────────────────────────────────── */
+.nivu-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.nivu-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 12px;
+  border-radius: var(--wave-radius);
+  background: var(--wave-layer);
+  color: var(--wave-fg);
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+}
+.nivu-profile:hover {
+  background: var(--wave-hover);
+}
+.nivu-profile span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #b9f6d9;
+  color: #04120b;
+  font-size: 26px;
+}

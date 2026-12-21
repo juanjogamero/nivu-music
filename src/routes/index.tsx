@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchHomeFeedPage } from "@/lib/innertube/home";
+import { fetchForYouShelf } from "@/lib/recommendations";
+import { useAuth } from "@/hooks/useAuth";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { HomeConfigureDialog } from "@/components/shared/home-configure-dialog";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,15 @@ function HomePage() {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 
+  // «Para ti»: recomendaciones del usuario activo, siempre la primera fila.
+  const { user } = useAuth();
+  const { data: forYou } = useQuery({
+    queryKey: ["for-you", user?.uid],
+    queryFn: fetchForYouShelf,
+    enabled: !!user,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
   const loaded = data?.pages.flatMap((p) => p.shelves) ?? [];
 
   // The user's arrangement: their order first, then anything new the
@@ -72,7 +83,7 @@ function HomePage() {
   }, [loadedKey, noteSeen]);
   const titles = arrangeTitles(loadedTitles, order);
   const rank = new Map(titles.map((t, i) => [t, i]));
-  const shelves = loaded
+  const feedShelves = loaded
     .filter((s) => !hidden.includes(s.title))
     .map((s, i) => ({ s, i }))
     .sort(
@@ -81,6 +92,7 @@ function HomePage() {
     )
     .map(({ s }) => s);
 
+  const shelves = forYou ? [forYou, ...feedShelves] : feedShelves;
   const [configuring, setConfiguring] = useState(false);
   const queryClient = useQueryClient();
   // A fresh first page rather than a refetch of every loaded page: the
