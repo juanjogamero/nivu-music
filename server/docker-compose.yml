@@ -12,5 +12,9 @@ services:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
     volumes:
       - ./cookies.txt:/run/cookies.txt:ro   # crea el fichero antes: `touch cookies.txt`
+      - ytdlp-cache:/home/node/.cache       # caché de yt-dlp (firmas de YouTube): sobrevive a reinicios
     tmpfs:
       - /cache:size=2g,uid=1000
+
+volumes:
+  ytdlp-cache:

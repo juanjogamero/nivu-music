@@ -1,0 +1,96 @@
+// Descarga progresiva: `node --test server/test/progressive.test.mjs`
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const TOKEN = "fedcba9876543210fedcba9876543210";
+const PORT = 19500 + Math.floor(Math.random() * 400);
+const BASE = `http://127.0.0.1:${PORT}`;
+const SIZE = 400_000; // el falso yt-dlp escribe 4 trozos de 100 000 B con pausas
+let proc;
+let dir;
+
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "nivu-prog-"));
+  const fake = path.join(dir, "fake-ytdlp");
+  fs.writeFileSync(
+    fake,
+    `#!/bin/bash
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="\${a/\\%(ext)s/webm}"; prev="$a"; done
+case "$*" in *failme*) echo "NIVU_META ${SIZE} webm"; head -c 1000 /dev/zero > "$out"; sleep 0.3; exit 1;; esac
+echo "NIVU_META ${SIZE} webm"
+: > "$out"
+for i in 1 2 3 4; do head -c 100000 /dev/zero | tr '\\0' "$(printf "\\\\$(printf %o $((64+i)))")" >> "$out"; sleep 0.4; done
+`,
+    { mode: 0o755 },
+  );
+  proc = spawn(process.execPath, [path.join(import.meta.dirname, "..", "stream-server.mjs")], {
+    env: { ...process.env, TOKEN, PORT: String(PORT), CACHE_DIR: path.join(dir, "cache"), YTDLP_BIN: fake },
+    stdio: "ignore",
+  });
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(`${BASE}/health`)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("el servidor no arrancó");
+});
+after(() => {
+  proc?.kill();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("empieza a servir antes de que termine la descarga y con Content-Length exacto", async () => {
+  const t0 = Date.now();
+  const r = await fetch(`${BASE}/${TOKEN}/stream/AAAAAAAAAAA`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-length"), String(SIZE));
+  const reader = r.body.getReader();
+  const first = await reader.read();
+  const tFirst = Date.now() - t0;
+  assert.ok(first.value.length > 0);
+  assert.ok(tFirst < 1200, `primer byte tardó ${tFirst} ms (la descarga completa tarda ~1600 ms)`);
+  let total = first.value.length;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+  }
+  assert.equal(total, SIZE);
+});
+
+test("Range sobre una descarga en curso devuelve 206 con el trozo pedido", async () => {
+  const id = "BBBBBBBBBBB";
+  const warm = fetch(`${BASE}/${TOKEN}/prefetch/${id}`);
+  await warm;
+  await new Promise((r) => setTimeout(r, 300));
+  const r = await fetch(`${BASE}/${TOKEN}/stream/${id}`, { headers: { Range: "bytes=150000-150009" } });
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get("content-range"), `bytes 150000-150009/${SIZE}`);
+  const body = Buffer.from(await r.arrayBuffer());
+  assert.equal(body.length, 10);
+  assert.equal(body.toString(), "BBBBBBBBBB");
+});
+
+test("segunda petición con la descarga ya terminada sirve del disco", async () => {
+  await new Promise((r) => setTimeout(r, 2200));
+  const r = await fetch(`${BASE}/${TOKEN}/stream/AAAAAAAAAAA`, { headers: { Range: "bytes=0-3" } });
+  assert.equal(r.status, 206);
+  assert.equal(Buffer.from(await r.arrayBuffer()).toString(), "BBBB".replace(/B/g, "A"));
+});
+
+test("si yt-dlp falla a medias la conexión se corta (no se sirve basura)", async () => {
+  const r = await fetch(`${BASE}/${TOKEN}/stream/failmeXXXXX`);
+  let err = null;
+  try {
+    await r.arrayBuffer();
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err || r.status === 502, "debe fallar o devolver 502");
+});

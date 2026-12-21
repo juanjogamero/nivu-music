@@ -30,6 +30,7 @@ import { useCacheAutoClean } from "@/lib/cache-cleanup";
 import { usePlaybackNotifications } from "@/lib/playback-notifications";
 import { useLastfmScrobbler } from "@/lib/lastfm-scrobbler";
 import { useYtdlpSetup } from "@/lib/ytdlp";
+import { usePrefetchNext } from "@/lib/prefetch";
 import { useDeepLinks } from "@/lib/use-deep-links";
 import { useWhatsNewOnUpdate } from "@/lib/store/whats-new";
 import { pickHighResThumbnail } from "@/components/shared/thumbnail";
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useDeckEngine();
   const isMobile = useIsMobile();
   useYtdlpSetup();
+  usePrefetchNext();
   useWhatsNewOnUpdate();
   useDeepLinks();
   useGlobalShortcuts();

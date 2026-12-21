@@ -43,6 +43,13 @@ VITE_AUDIO_ORIGIN=https://audio.tu-dominio.com pnpm exec vite build
 
 `TOKEN` sigue valiendo como acceso directo (`/TOKEN/stream/ID`) para pruebas con `curl`, pero ya no se publica en ninguna parte. Pruebas: `node --test server/test/auth.test.mjs`.
 
+## Velocidad de carga
+
+- El servidor **empieza a enviar el audio mientras yt-dlp aún lo descarga** (si YouTube informa del tamaño exacto, siempre en webm): la canción suena a los pocos segundos en lugar de esperar a tenerla entera. En los logs verás `extracción X ms` y `completa en Y ms`.
+- La web pide por adelantado las **2 canciones siguientes** de la cola (`/prefetch`), así que al cambiar de tema ya están en el servidor.
+- yt-dlp va en formato zipapp (arranca más rápido) y su caché persiste entre reinicios (volumen `ytdlp-cache`). Además ahora **sí se actualiza solo** al arrancar (antes no podía por permisos).
+- Para elegir el cliente de YouTube más rápido en tu VPS: `sudo docker compose exec nivu-audio sh /app/bench.sh` y, si alguno gana claramente, añade en `YTDLP_EXTRA_ARGS` de `docker-compose.yml` p. ej. `--js-runtimes node --extractor-args youtube:player_client=tv`.
+
 ## Avisos importantes
 
 - **YouTube y los servidores:** YouTube suele pedir «confirma que no eres un bot» a las IP de centros de datos (OVH incluido). Si pasa, hay que dar a yt-dlp un `cookies.txt` (`YTDLP_COOKIES`) de una cuenta secundaria, o usar un proxy residencial. No hay una solución definitiva y puede romperse en cualquier momento.

@@ -79,8 +79,21 @@ function releaseSlot() {
   else active--;
 }
 
+// Descargas en curso: permiten empezar a servir el audio mientras yt-dlp aún
+// lo está bajando (solo si se conoce el tamaño exacto, para que Safari/iOS
+// reciba siempre un Content-Length y soporte Range).
+const live = new Map();
+
 function download(id) {
   if (inflight.has(id)) return inflight.get(id);
+  const entry = { start: Date.now(), size: 0, ext: "", file: "", done: false, ok: false, listeners: new Set() };
+  const notify = () => {
+    for (const fn of entry.listeners) fn();
+    entry.listeners.clear();
+  };
+  entry.notify = notify;
+  entry.id = id;
+  live.set(id, entry);
   const job = (async () => {
     await acquireSlot();
     // yt-dlp decide la extensión final, así que descarga en una carpeta propia
@@ -92,6 +105,7 @@ function download(id) {
         "-f", "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
         "--no-playlist", "--no-warnings", "--no-part", "-q",
         "--retries", "5", "--extractor-retries", "3", "--socket-timeout", "15",
+        "--print", "before_dl:NIVU_META %(filesize)s %(ext)s", "--no-simulate",
         "-o", path.join(work, "audio.%(ext)s"),
       ];
       args.push(...EXTRA);
@@ -111,7 +125,24 @@ function download(id) {
           console.error(`[stream] cookies no utilizables (${e.code || e.message})`);
         }
       }
-      const child = spawn(YTDLP, args, { stdio: ["ignore", "ignore", "inherit"] });
+      const child = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
+      let outBuf = "";
+      child.stdout.on("data", (chunk) => {
+        outBuf += chunk.toString("utf8");
+        if (outBuf.length > 4096) outBuf = outBuf.slice(-4096);
+        const m = /NIVU_META (\d+) (\w+)/.exec(outBuf);
+        if (m && !entry.size) {
+          const size = Number(m[1]);
+          // Solo webm: no se reescribe al terminar (m4a pasa por ffmpeg y cambiaría).
+          if (m[2] === "webm" && size > 0) {
+            entry.size = size;
+            entry.ext = m[2];
+            entry.file = path.join(work, `audio.${m[2]}`);
+            console.log(`[stream] ${id}: extracción ${Date.now() - entry.start} ms, ${size} B`);
+            notify();
+          }
+        }
+      });
       const ok = await new Promise((resolve) => {
         const timer = setTimeout(() => {
           console.error(`[stream] ${id}: tiempo agotado, se cancela yt-dlp`);
@@ -134,6 +165,12 @@ function download(id) {
         return false;
       }
       await fsp.rename(path.join(work, out), final);
+      if (entry.size) {
+        const got = (await fsp.stat(final)).size;
+        if (got !== entry.size) console.error(`[stream] ${id}: tamaño anunciado ${entry.size} ≠ final ${got}`);
+      }
+      entry.ok = true;
+      console.log(`[stream] ${id}: completa en ${Date.now() - entry.start} ms`);
       return true;
     } catch (e) {
       console.error(`[stream] ${id}: ${e.message}`);
@@ -142,6 +179,9 @@ function download(id) {
       await fsp.rm(work, { recursive: true, force: true }).catch(() => {});
       releaseSlot();
       inflight.delete(id);
+      entry.done = true;
+      notify();
+      setTimeout(() => live.delete(id), 2000).unref();
     }
   })();
   inflight.set(id, job);
@@ -269,6 +309,90 @@ function readJson(req, limit = 2048) {
   });
 }
 
+// Espera a que se conozca el tamaño (descarga progresiva) o a que acabe la descarga.
+function waitMetaOrDone(entry, ms = DOWNLOAD_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    if (entry.size || entry.done) return resolve();
+    const timer = setTimeout(resolve, ms);
+    entry.listeners.add(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+function parseRange(range, size) {
+  if (!range) return { start: 0, end: size - 1, status: 200 };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!m || (m[1] === "" && m[2] === "")) return null;
+  let start;
+  let end = size - 1;
+  if (m[1] === "") start = Math.max(0, size - Number(m[2]));
+  else {
+    start = Number(m[1]);
+    if (m[2] !== "") end = Math.min(end, Number(m[2]));
+  }
+  if (start > end || start >= size) return null;
+  return { start, end, status: 206 };
+}
+
+// Sirve el fichero mientras yt-dlp lo escribe: lee con un descriptor abierto
+// (sigue válido tras el rename final) y espera si aún no hay bytes.
+async function serveLive(req, res, entry, headers) {
+  const r = parseRange(req.headers.range, entry.size);
+  if (!r) {
+    res.writeHead(416, { ...headers, "Content-Range": `bytes */${entry.size}` });
+    return res.end();
+  }
+  const out = {
+    ...headers,
+    "Content-Type": "audio/webm",
+    "Accept-Ranges": "bytes",
+    "Content-Length": r.end - r.start + 1,
+    "Cache-Control": "private, max-age=3600",
+  };
+  if (r.status === 206) out["Content-Range"] = `bytes ${r.start}-${r.end}/${entry.size}`;
+  res.writeHead(r.status, out);
+  if (req.method === "HEAD") return res.end();
+  let closed = false;
+  res.on("close", () => (closed = true));
+  let fh;
+  try {
+    let pos = r.start;
+    let idleSince = Date.now();
+    const buf = Buffer.allocUnsafe(256 * 1024);
+    while (pos <= r.end && !closed) {
+      if (!fh) {
+        try {
+          fh = await fsp.open(entry.file, "r");
+        } catch {
+          // Aún no existe (o ya se renombró): si terminó, se usa el definitivo.
+          if (entry.done) fh = await fsp.open(filePath(entry.id), "r");
+        }
+      }
+      let avail = 0;
+      if (fh) avail = Math.min((await fh.stat()).size, r.end + 1) - pos;
+      if (avail > 0) {
+        const n = (await fh.read(buf, 0, Math.min(buf.length, avail), pos)).bytesRead;
+        if (n > 0) {
+          pos += n;
+          idleSince = Date.now();
+          if (!res.write(buf.subarray(0, n))) await new Promise((ok) => res.once("drain", ok));
+          continue;
+        }
+      }
+      if (entry.done && !entry.ok) return res.destroy();
+      if (Date.now() - idleSince > 30_000) return res.destroy();
+      await new Promise((ok) => setTimeout(ok, 40));
+    }
+    if (!closed) res.end();
+  } catch {
+    res.destroy();
+  } finally {
+    await fh?.close().catch(() => {});
+  }
+}
+
 function serveFile(req, res, file, mime, headers) {
   const size = fs.statSync(file).size;
   const range = req.headers.range;
@@ -366,7 +490,13 @@ const server = http.createServer(async (req, res) => {
       return text(202, "descargando");
     }
     if (!fs.existsSync(file)) {
-      const ok = await download(id);
+      const job = download(id);
+      const entry = live.get(id);
+      if (entry) {
+        await waitMetaOrDone(entry);
+        if (entry.size && !entry.done) return void (await serveLive(req, res, entry, cors));
+      }
+      const ok = await job;
       if (!ok || !fs.existsSync(file)) return text(502, "descarga fallida");
     }
     const now = new Date();
