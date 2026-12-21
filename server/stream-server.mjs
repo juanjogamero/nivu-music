@@ -45,6 +45,8 @@ const CACHE_TTL = Number(env.CACHE_TTL_MIN || 360) * 60_000;
 const YTDLP = env.YTDLP_BIN || "yt-dlp";
 const COOKIES = env.YTDLP_COOKIES || "";
 const EXTRA = (env.YTDLP_EXTRA_ARGS || "").split(/\s+/).filter(Boolean);
+// Cliente de YouTube rápido (un solo desafío JS). Vacío = desactivado.
+const FAST = (env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_downgraded").split(/\s+/).filter(Boolean);
 const ACCESS_PASSWORD = env.ACCESS_PASSWORD || "";
 const SESSION_DAYS = Number(env.SESSION_DAYS || 90);
 const MAX_DOWNLOADS = Number(env.MAX_DOWNLOADS || 4);
@@ -113,63 +115,74 @@ function download(id) {
     const work = path.join(CACHE_DIR, `.dl-${id}`);
     const final = filePath(id);
     try {
-      const args = [
+      const baseArgs = [
         "-f", "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
         "--no-playlist", "--no-warnings", "--no-part", "-q",
         "--retries", "5", "--extractor-retries", "3", "--socket-timeout", "15",
         "--print", "before_dl:NIVU_META %(filesize)s %(ext)s", "--no-simulate",
         "-o", path.join(work, "audio.%(ext)s"),
       ];
-      args.push(...EXTRA);
-      args.push(`https://www.youtube.com/watch?v=${id}`);
       await fsp.rm(work, { recursive: true, force: true });
       await fsp.mkdir(work, { recursive: true });
       // yt-dlp reescribe el fichero de cookies al terminar: se le da una copia
       // por descarga (el original puede estar montado en solo lectura).
+      let cookieArgs = [];
       if (COOKIES) {
         try {
           if ((await fsp.stat(COOKIES)).size > 0) {
             const copy = path.join(work, "cookies.txt");
             await fsp.copyFile(COOKIES, copy);
-            args.splice(args.length - 1, 0, "--cookies", copy);
+            cookieArgs = ["--cookies", copy];
           }
         } catch (e) {
           console.error(`[stream] cookies no utilizables (${e.code || e.message})`);
         }
       }
-      const child = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
-      let outBuf = "";
-      child.stdout.on("data", (chunk) => {
-        outBuf += chunk.toString("utf8");
-        if (outBuf.length > 4096) outBuf = outBuf.slice(-4096);
-        const m = /NIVU_META (\d+) (\w+)/.exec(outBuf);
-        if (m && !entry.size) {
-          const size = Number(m[1]);
-          // Solo webm: no se reescribe al terminar (m4a pasa por ffmpeg y cambiaría).
-          if (m[2] === "webm" && size > 0) {
-            entry.size = size;
-            entry.ext = m[2];
-            entry.file = path.join(work, `audio.${m[2]}`);
-            console.log(`[stream] ${id}: extracción ${Date.now() - entry.start} ms, ${size} B`);
-            notify();
-          }
-        }
-      });
-      const ok = await new Promise((resolve) => {
-        const timer = setTimeout(() => {
-          console.error(`[stream] ${id}: tiempo agotado, se cancela yt-dlp`);
-          child.kill("SIGKILL");
-        }, DOWNLOAD_TIMEOUT_MS);
-        child.on("error", (e) => {
-          console.error(`[stream] no se pudo lanzar ${YTDLP}: ${e.message}`);
-          clearTimeout(timer);
-          resolve(false);
+      const runOnce = (fastArgs) =>
+        new Promise((resolve) => {
+          const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id}`];
+          const child = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
+          let outBuf = "";
+          child.stdout.on("data", (chunk) => {
+            outBuf += chunk.toString("utf8");
+            if (outBuf.length > 4096) outBuf = outBuf.slice(-4096);
+            const m = /NIVU_META (\d+) (\w+)/.exec(outBuf);
+            if (m && !entry.size) {
+              const size = Number(m[1]);
+              // Solo webm: no se reescribe al terminar (m4a pasa por ffmpeg y cambiaría).
+              if (m[2] === "webm" && size > 0) {
+                entry.size = size;
+                entry.ext = m[2];
+                entry.file = path.join(work, `audio.${m[2]}`);
+                console.log(`[stream] ${id}: extracción ${Date.now() - entry.start} ms, ${size} B`);
+                notify();
+              }
+            }
+          });
+          const timer = setTimeout(() => {
+            console.error(`[stream] ${id}: tiempo agotado, se cancela yt-dlp`);
+            child.kill("SIGKILL");
+          }, DOWNLOAD_TIMEOUT_MS);
+          child.on("error", (e) => {
+            console.error(`[stream] no se pudo lanzar ${YTDLP}: ${e.message}`);
+            clearTimeout(timer);
+            resolve(false);
+          });
+          child.on("close", (code) => {
+            clearTimeout(timer);
+            resolve(code === 0);
+          });
         });
-        child.on("close", (code) => {
-          clearTimeout(timer);
-          resolve(code === 0);
-        });
-      });
+      // Primer intento con el cliente rápido (una sola resolución de desafío JS);
+      // si falla antes de conocer el tamaño, se reintenta con el modo normal.
+      let ok = await runOnce(FAST);
+      if (!ok && FAST.length && !entry.size) {
+        console.error(`[stream] ${id}: falló el modo rápido, se reintenta en modo normal`);
+        await fsp.rm(work, { recursive: true, force: true });
+        await fsp.mkdir(work, { recursive: true });
+        if (cookieArgs.length) await fsp.copyFile(COOKIES, cookieArgs[1]).catch(() => {});
+        ok = await runOnce([]);
+      }
       if (!ok) return false;
       const out = (await fsp.readdir(work)).find((n) => n.startsWith("audio.") && !n.endsWith(".part"));
       if (!out) {

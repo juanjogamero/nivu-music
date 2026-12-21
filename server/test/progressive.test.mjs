@@ -21,6 +21,7 @@ before(async () => {
     `#!/bin/bash
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="\${a/\\%(ext)s/webm}"; prev="$a"; done
+case "$*" in *retryme*tv_downgraded*|*tv_downgraded*retryme*) exit 1;; esac
 case "$*" in *failme*) echo "NIVU_META ${SIZE} webm"; head -c 1000 /dev/zero > "$out"; sleep 0.3; exit 1;; esac
 echo "NIVU_META ${SIZE} webm"
 : > "$out"
@@ -93,4 +94,11 @@ test("si yt-dlp falla a medias la conexión se corta (no se sirve basura)", asyn
     err = e;
   }
   assert.ok(err || r.status === 502, "debe fallar o devolver 502");
+});
+
+test("si falla el modo rápido (tv_downgraded) se reintenta en modo normal", async () => {
+  const r = await fetch(`${BASE}/${TOKEN}/stream/retryme_000`);
+  assert.equal(r.status, 200);
+  const buf = Buffer.from(await r.arrayBuffer());
+  assert.equal(buf.length, SIZE);
 });
