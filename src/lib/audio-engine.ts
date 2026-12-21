@@ -13,7 +13,10 @@ import { eqGains, usePlaybackSettings } from "@/lib/store/playback-settings";
 import { useSettingsStore } from "@/lib/store/settings";
 import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 import { pickThumbnail } from "@/components/shared/thumbnail";
-import { IS_MAC } from "@/lib/platform";
+import { IS_MAC, IS_WEB } from "@/lib/platform";
+
+/** macOS y la web usan el media session del navegador; el resto, souvlaki desde Rust. */
+const USE_BROWSER_MEDIA_SESSION = IS_MAC || IS_WEB;
 
 /**
  * AudioEngine binds the playback store to a singleton HTMLAudioElement and
@@ -692,7 +695,7 @@ export function useAudioEngine() {
   // so the handlers below exist to keep the store authoritative and to supply
   // the next/previous/seek commands a bare <audio> session simply doesn't have.
   useEffect(() => {
-    if (!IS_MAC || !("mediaSession" in navigator)) return;
+    if (!USE_BROWSER_MEDIA_SESSION || !("mediaSession" in navigator)) return;
     const ms = navigator.mediaSession;
     const store = usePlaybackStore.getState;
     ms.setActionHandler("play", () => store().setPlaying(true));
@@ -855,7 +858,7 @@ export function useAudioEngine() {
       }
     };
     const push = () => {
-      if (IS_MAC && "mediaSession" in navigator) {
+      if (USE_BROWSER_MEDIA_SESSION && "mediaSession" in navigator) {
         pushMac();
         return;
       }

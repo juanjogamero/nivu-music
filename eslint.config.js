@@ -11,6 +11,7 @@ export default tseslint.config(
   {
     ignores: [
       "worker/**",
+      "server/**",
       "dist",
       "src-tauri/target",
       "src/routeTree.gen.ts",

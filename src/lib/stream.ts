@@ -1,4 +1,4 @@
-import { invoke } from "@/lib/platform";
+import { invoke, isTauri, STREAM_BASE_URL } from "@/lib/platform";
 
 /**
  * The Rust side runs a tiny axum server on a random localhost port that
@@ -26,6 +26,12 @@ async function fetchBaseUrl(): Promise<string> {
 }
 
 export function getStreamBaseUrl(): Promise<string> {
+  // Web: servidor de audio propio (server/) en lugar del servidor local de Tauri.
+  if (!isTauri()) {
+    return STREAM_BASE_URL
+      ? Promise.resolve(STREAM_BASE_URL)
+      : Promise.reject(new Error("Falta VITE_STREAM_BASE_URL"));
+  }
   if (!baseUrlPromise) {
     baseUrlPromise = fetchBaseUrl().catch((e) => {
       baseUrlPromise = null; // retry next call

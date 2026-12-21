@@ -14,9 +14,9 @@ Reproductor de música para escritorio basado en [YTubic / ARMORY](https://githu
 **Estado real:** hay dos versiones del mismo proyecto.
 
 - **Escritorio (Tauri):** motor original con `yt-dlp`. Sin cambios funcionales.
-- **Web / PWA (iPhone, Android y cualquier navegador):** catálogo a través de un proxy propio (`worker/`) y reproducción con el **reproductor oficial incrustado de YouTube**. Se instala desde el navegador («Añadir a pantalla de inicio»). Límites: el reproductor debe estar visible, puede mostrar anuncios, el sonido con la pantalla bloqueada depende del sistema (iOS es el más restrictivo) y no hay modo DJ, ecualizador ni crossfade.
+- **Web / PWA (iPhone, Android y cualquier navegador):** mismo motor de audio que el escritorio (solo audio, crossfade, ecualizador, modo DJ), alimentado por un servidor de audio propio (`server/`, réplica del servidor local de ARMORY) y un proxy de catálogo (`worker/`). Se instala desde el navegador. Si no se configura el servidor de audio, la web usa como alternativa el reproductor oficial de YouTube (con vídeo visible y sin modo DJ).
 
-Comprobado: compilación, `tsc`, `eslint`, 233 pruebas y una prueba de navegador del motor web con un reproductor simulado (cola, siguiente, fin de canción, error de vídeo, diseño móvil y escritorio). **No comprobado todavía:** reproducción real contra YouTube y catálogo real a través del proxy (el entorno de desarrollo no tenía acceso a YouTube), Firebase, y dispositivos físicos iPhone/Android. Sin Firebase configurado, la web funciona en modo invitado con la biblioteca guardada en el dispositivo.
+Comprobado: servidor de audio con un `yt-dlp` simulado (rangos, CORS, token), reproducción de audio real en navegador contra ese servidor con cambio de canción, y compilación, `tsc`, `eslint`, 233 pruebas y una prueba de navegador del motor web con un reproductor simulado (cola, siguiente, fin de canción, error de vídeo, diseño móvil y escritorio). **No comprobado todavía:** reproducción real contra YouTube y catálogo real a través del proxy (el entorno de desarrollo no tenía acceso a YouTube), Firebase, y dispositivos físicos iPhone/Android. Sin Firebase configurado, la web funciona en modo invitado con la biblioteca guardada en el dispositivo.
 
 ## Primeros pasos (escritorio)
 
@@ -48,7 +48,7 @@ No se incluyen contraseñas ni acceso al proyecto Firebase del autor original. L
 
 ## Versión web: puesta en marcha
 
-1. Publica el proxy: [worker/README.md](worker/README.md).
-2. Copia la URL del proxy en `VITE_CATALOG_PROXY_URL` (`.env.local`) y compila con `pnpm exec vite build`.
+1. Publica el proxy de catálogo ([worker/README.md](worker/README.md)) y el servidor de audio ([server/README.md](server/README.md)).
+2. Copia `VITE_CATALOG_PROXY_URL` y `VITE_STREAM_BASE_URL` en `.env.local` y compila con `pnpm exec vite build`.
 3. Sube `dist/` a Cloudflare Pages (o cualquier hosting estático en la raíz de un dominio con HTTPS).
 4. Abre la URL en el móvil → «Añadir a pantalla de inicio».

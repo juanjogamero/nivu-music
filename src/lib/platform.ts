@@ -3,6 +3,14 @@ export const isTauri = (): boolean =>
 
 export const IS_WEB = !isTauri();
 
+/** URL base del servidor de audio propio (server/), p. ej. https://host/TOKEN. */
+export const STREAM_BASE_URL: string = (
+  (import.meta.env.VITE_STREAM_BASE_URL as string | undefined) ?? ""
+).replace(/\/$/, "");
+
+/** Web con servidor de audio: reproduce solo audio, igual que ARMORY de escritorio. */
+export const WEB_AUDIO = IS_WEB && STREAM_BASE_URL !== "";
+
 /** URL del proxy de catálogo (Cloudflare Worker) usado solo en la versión web. */
 export const CATALOG_PROXY_URL: string =
   (import.meta.env.VITE_CATALOG_PROXY_URL as string | undefined) ?? "";

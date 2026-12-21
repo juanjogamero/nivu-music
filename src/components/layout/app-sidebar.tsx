@@ -24,7 +24,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { IS_BETA_PLATFORM, IS_WEB } from "@/lib/platform";
+import { IS_BETA_PLATFORM, IS_WEB, WEB_AUDIO } from "@/lib/platform";
 import { openSettings } from "@/lib/store/settings-dialog";
 
 const NAV_ITEMS = [
@@ -56,7 +56,7 @@ const NAV_ITEMS = [
 ] as const;
 
 /** El modo DJ necesita el motor de audio local: no existe en la versión web. */
-const VISIBLE_NAV = IS_WEB ? NAV_ITEMS.filter((i) => i.to !== "/dj") : NAV_ITEMS;
+const VISIBLE_NAV = IS_WEB && !WEB_AUDIO ? NAV_ITEMS.filter((i) => i.to !== "/dj") : NAV_ITEMS;
 
 export function AppSidebar() {
   const { location } = useRouterState();

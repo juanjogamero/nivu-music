@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { invoke, isTauri, IS_WEB } from "@/lib/platform";
+import { invoke, isTauri, IS_WEB, WEB_AUDIO } from "@/lib/platform";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useYoutubeEngine, YoutubePlayerPanel } from "@/lib/youtube-engine";
 import { MobilePlayerBar, MobileTabBar } from "@/components/layout/mobile-chrome";
@@ -84,8 +84,11 @@ function useGlobalShortcuts() {
 
 // IS_WEB es constante durante toda la vida de la página, así que la elección
 // del motor no cambia entre renderizados.
-const usePlaybackEngine = IS_WEB ? useYoutubeEngine : useAudioEngine;
-const useDeckEngine = IS_WEB ? () => {} : useDjEngine;
+// Web con servidor de audio (VITE_STREAM_BASE_URL): mismo motor que el escritorio,
+// solo audio. Sin servidor, se usa el reproductor oficial de YouTube como alternativa.
+const YOUTUBE_FALLBACK = IS_WEB && !WEB_AUDIO;
+const usePlaybackEngine = YOUTUBE_FALLBACK ? useYoutubeEngine : useAudioEngine;
+const useDeckEngine = YOUTUBE_FALLBACK ? () => {} : useDjEngine;
 
 export function AppShell({ children }: { children: ReactNode }) {
   usePlaybackEngine();
@@ -286,7 +289,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <DragSnapOverlay />
           <FullscreenPlayer />
           {!IS_WEB && <WindowResizeHandles disabled={IS_MAC} />}
-          {IS_WEB && <YoutubePlayerPanel />}
+          {YOUTUBE_FALLBACK && <YoutubePlayerPanel />}
           <SettingsDialog />
           <WhatsNewDialog />
         </div>

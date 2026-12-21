@@ -1,0 +1,11 @@
+services:
+  nivu-audio:
+    build: .
+    restart: unless-stopped
+    environment:
+      TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    ports:
+      - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
+    tmpfs:
+      - /cache:size=2g,uid=1000
