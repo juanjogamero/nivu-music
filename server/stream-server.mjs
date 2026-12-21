@@ -84,6 +84,18 @@ function releaseSlot() {
 // reciba siempre un Content-Length y soporte Range).
 const live = new Map();
 
+// Cola de precarga (ver /prefetch): una extracción cada vez y nunca mientras
+// haya una descarga pedida por el usuario.
+const prefetchQueue = [];
+function pumpPrefetch() {
+  while (prefetchQueue.length && active === 0 && inflight.size === 0) {
+    const id = prefetchQueue.shift();
+    if (fs.existsSync(filePath(id))) continue;
+    void download(id);
+    return;
+  }
+}
+
 function download(id) {
   if (inflight.has(id)) return inflight.get(id);
   const entry = { start: Date.now(), size: 0, ext: "", file: "", done: false, ok: false, listeners: new Set() };
@@ -181,6 +193,7 @@ function download(id) {
       inflight.delete(id);
       entry.done = true;
       notify();
+      queueMicrotask(pumpPrefetch);
       setTimeout(() => live.delete(id), 2000).unref();
     }
   })();
@@ -486,12 +499,17 @@ const server = http.createServer(async (req, res) => {
     const file = filePath(id);
     if (kind === "prefetch") {
       if (fs.existsSync(file)) return text(200, "ok");
-      // Se deja siempre un hueco libre para lo que el usuario reproduce de verdad.
-      if (!inflight.has(id) && active >= MAX_DOWNLOADS - 1) return text(202, "ocupado");
-      void download(id);
-      return text(202, "descargando");
+      // La precarga va de una en una y solo con el servidor libre: varias extracciones
+      // a la vez se pelean por la CPU y retrasan la canción que se está pidiendo de verdad.
+      if (!inflight.has(id) && !prefetchQueue.includes(id) && prefetchQueue.length < 12) {
+        prefetchQueue.push(id);
+        pumpPrefetch();
+      }
+      return text(202, "en cola");
     }
     if (!fs.existsSync(file)) {
+      const qi = prefetchQueue.indexOf(id);
+      if (qi >= 0) prefetchQueue.splice(qi, 1);
       const job = download(id);
       const entry = live.get(id);
       if (entry) {
