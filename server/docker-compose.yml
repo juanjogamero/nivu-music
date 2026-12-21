@@ -5,6 +5,8 @@ services:
     environment:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      SESSION_DAYS: ${SESSION_DAYS:-90}
       YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
     ports:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx

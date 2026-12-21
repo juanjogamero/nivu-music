@@ -9,7 +9,11 @@
  * Sin dependencias: solo Node 20+ y el binario yt-dlp.
  *
  * Variables de entorno
- *   TOKEN            (obligatoria) secreto que forma parte de la URL: /TOKEN/stream/ID
+ *   TOKEN            (obligatoria) secreto maestro: firma las sesiones y sirve como acceso
+ *                    directo /TOKEN/stream/ID (para pruebas con curl; no va en la web)
+ *   ACCESS_PASSWORD  contraseña para entrar desde la web (POST /login -> sesión firmada).
+ *                    Sin definir, el login queda desactivado
+ *   SESSION_DAYS     validez de una sesión, por defecto 90
  *   ALLOWED_ORIGINS  orígenes web permitidos, separados por comas (sin definir = todos)
  *   PORT             por defecto 8787
  *   CACHE_DIR        por defecto ./cache
@@ -26,7 +30,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const env = process.env;
 const TOKEN = env.TOKEN || "";
@@ -41,6 +45,8 @@ const CACHE_TTL = Number(env.CACHE_TTL_MIN || 360) * 60_000;
 const YTDLP = env.YTDLP_BIN || "yt-dlp";
 const COOKIES = env.YTDLP_COOKIES || "";
 const EXTRA = (env.YTDLP_EXTRA_ARGS || "").split(/\s+/).filter(Boolean);
+const ACCESS_PASSWORD = env.ACCESS_PASSWORD || "";
+const SESSION_DAYS = Number(env.SESSION_DAYS || 90);
 const MAX_DOWNLOADS = Number(env.MAX_DOWNLOADS || 4);
 const RATE = Number(env.RATE_PER_MIN || 120);
 const ORIGINS = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -160,8 +166,8 @@ function corsHeaders(req) {
   const origin = req.headers.origin || "";
   const allowed = ORIGINS.length === 0 ? "*" : ORIGINS.includes(origin) ? origin : "";
   const h = {
-    "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-    "Access-Control-Allow-Headers": "Range",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Range, Content-Type",
     "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -187,10 +193,80 @@ setInterval(() => {
   for (const [ip, b] of buckets) if (now - b.start > 120_000) buckets.delete(ip);
 }, 60_000).unref();
 
-function sameToken(a) {
+const safeEqual = (a, b) => {
   const x = Buffer.from(a);
-  const y = Buffer.from(TOKEN);
+  const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
+};
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+
+/** Sesión firmada: "s.<caducidad>.<HMAC>". Cambiar TOKEN invalida todas. */
+const signSession = (exp) =>
+  createHmac("sha256", TOKEN).update(`nivu-session|${exp}`).digest("base64url");
+function makeSession() {
+  const expires = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
+  return { session: `s.${expires}.${signSession(expires)}`, expires };
+}
+function validSession(seg) {
+  const m = /^s\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(seg);
+  if (!m) return false;
+  const exp = Number(m[1]);
+  if (exp * 1000 < Date.now()) return false;
+  return safeEqual(m[2], signSession(exp));
+}
+/** Un segmento de ruta es válido si es el TOKEN maestro o una sesión vigente. */
+const authorized = (seg) => safeEqual(seg, TOKEN) || validSession(seg);
+
+/** IP real: nginx la fija en X-Real-IP (X-Forwarded-For lo puede falsear el cliente). */
+const clientIp = (req) => (req.headers["x-real-ip"] || req.socket.remoteAddress || "").toString().trim();
+
+/** Frena la fuerza bruta del login: por IP (8 fallos / 15 min) y global (300 / hora). */
+const failures = new Map();
+let globalFails = { start: Date.now(), n: 0 };
+function loginBlocked(ip) {
+  const now = Date.now();
+  if (now - globalFails.start > 3_600_000) globalFails = { start: now, n: 0 };
+  if (globalFails.n >= 300) return true;
+  const f = failures.get(ip);
+  if (!f) return false;
+  if (now - f.start > 900_000) {
+    failures.delete(ip);
+    return false;
+  }
+  return f.n >= 8;
+}
+function loginFailed(ip) {
+  const now = Date.now();
+  globalFails.n++;
+  const f = failures.get(ip);
+  if (!f || now - f.start > 900_000) failures.set(ip, { start: now, n: 1 });
+  else f.n++;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, f] of failures) if (now - f.start > 900_000) failures.delete(ip);
+}, 60_000).unref();
+
+function readJson(req, limit = 2048) {
+  return new Promise((resolve) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > limit) {
+        resolve(null);
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        resolve(null);
+      }
+    });
+    req.on("error", () => resolve(null));
+  });
 }
 
 function serveFile(req, res, file, mime, headers) {
@@ -244,19 +320,43 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(204, cors);
       return res.end();
     }
-    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "método no permitido");
     const url = new URL(req.url, "http://x");
+    const ip = clientIp(req);
+    // Si hay lista de orígenes, el navegador debe enviar uno permitido.
+    const originBlocked = ORIGINS.length && req.headers.origin && !cors["Access-Control-Allow-Origin"];
+
+    if (req.method === "POST" && url.pathname === "/login") {
+      if (!ACCESS_PASSWORD) return text(404, "no encontrado");
+      if (originBlocked) return text(403, "origen no permitido");
+      if (loginBlocked(ip)) return text(429, "demasiados intentos, espera unos minutos");
+      const body = await readJson(req);
+      const pw = body && typeof body.password === "string" ? body.password.slice(0, 200) : "";
+      if (!pw || !safeEqual(sha256(pw), sha256(ACCESS_PASSWORD))) {
+        loginFailed(ip);
+        await new Promise((r) => setTimeout(r, 400));
+        return text(401, "contraseña incorrecta");
+      }
+      failures.delete(ip);
+      res.writeHead(200, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify(makeSession()));
+    }
+
+    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "método no permitido");
     if (url.pathname === "/health") return text(200, "ok");
 
-    const m = /^\/([^/]+)\/(stream|prefetch)\/([^/]+)$/.exec(url.pathname);
-    if (!m || !sameToken(decodeURIComponent(m[1]))) return text(404, "no encontrado");
-    // Si hay lista de orígenes, el navegador debe enviar uno permitido.
-    if (ORIGINS.length && req.headers.origin && !cors["Access-Control-Allow-Origin"]) {
-      return text(403, "origen no permitido");
+    const m = /^\/([^/]+)\/(stream|prefetch|check)(?:\/([^/]+))?$/.exec(url.pathname);
+    let seg = "";
+    try {
+      seg = m ? decodeURIComponent(m[1]) : "";
+    } catch {
+      /* segmento mal codificado: se trata como no válido */
     }
-    const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
+    if (!m || !seg || !authorized(seg)) return text(404, "no encontrado");
+    if (originBlocked) return text(403, "origen no permitido");
     if (rateLimited(ip)) return text(429, "demasiadas peticiones");
     const [, , kind, id] = m;
+    if (kind === "check") return text(200, "ok");
+    if (!id) return text(404, "no encontrado");
     if (!ID_RE.test(id)) return text(400, "videoId no válido");
 
     const file = filePath(id);

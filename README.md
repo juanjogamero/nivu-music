@@ -44,11 +44,11 @@ No se incluyen contraseñas ni acceso al proyecto Firebase del autor original. L
 
 ## Verificaciones
 
-`vite build`, `tsc --noEmit` y `eslint .` comprobaron la interfaz y 233 pruebas de Vitest pasaron. No hay compilaciones de Rust, macOS, iOS o Android realizadas en este entorno; la reproducción y el acceso a Firebase todavía requieren una prueba real.
+`vite build`, `tsc --noEmit` y `eslint .` comprobaron la interfaz y 238 pruebas de Vitest (más 9 del servidor, con `node --test server/test/auth.test.mjs`) pasaron. No hay compilaciones de Rust, macOS, iOS o Android realizadas en este entorno; la reproducción y el acceso a Firebase todavía requieren una prueba real.
 
 ## Versión web: puesta en marcha
 
 1. Publica el proxy de catálogo ([worker/README.md](worker/README.md)) y el servidor de audio ([server/README.md](server/README.md)).
-2. Copia `VITE_CATALOG_PROXY_URL` y `VITE_STREAM_BASE_URL` en `.env.local` y compila con `pnpm exec vite build`.
+2. Copia `VITE_CATALOG_PROXY_URL` y `VITE_AUDIO_ORIGIN` (solo el origen, sin secretos: la web pide la contraseña al abrirla) en `.env.local` y compila con `pnpm exec vite build`.
 3. Sube `dist/` a Cloudflare Pages (o cualquier hosting estático en la raíz de un dominio con HTTPS).
 4. Abre la URL en el móvil → «Añadir a pantalla de inicio».

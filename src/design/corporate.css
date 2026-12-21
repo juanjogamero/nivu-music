@@ -359,3 +359,13 @@
 .nivu-guest-button:hover {
   background: rgb(236 222 190 / 0.08);
 }
+
+.nivu-access-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #3a2326;
+  border: 1px solid #7a4045;
+  color: #f1c9cc;
+  font-size: 13px;
+}

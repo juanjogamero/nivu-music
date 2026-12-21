@@ -3,13 +3,25 @@ export const isTauri = (): boolean =>
 
 export const IS_WEB = !isTauri();
 
-/** URL base del servidor de audio propio (server/), p. ej. https://host/TOKEN. */
+/** Heredado: URL base fija con el token incluido (https://host/TOKEN). Inseguro: el token queda en el código público; usa VITE_AUDIO_ORIGIN. */
 export const STREAM_BASE_URL: string = (
   (import.meta.env.VITE_STREAM_BASE_URL as string | undefined) ?? ""
 ).replace(/\/$/, "");
 
+/**
+ * Origen del servidor de audio protegido por contraseña (p. ej. https://audio.tudominio.com).
+ * La web no lleva ningún secreto: pide la contraseña, el servidor emite una sesión
+ * firmada y esa sesión es la que forma la URL de audio (ver src/lib/access.ts).
+ */
+export const AUDIO_ORIGIN: string = (
+  (import.meta.env.VITE_AUDIO_ORIGIN as string | undefined) ?? ""
+).replace(/\/$/, "");
+
+/** Web que exige contraseña antes de mostrar la aplicación. */
+export const ACCESS_REQUIRED = IS_WEB && AUDIO_ORIGIN !== "";
+
 /** Web con servidor de audio: reproduce solo audio, igual que ARMORY de escritorio. */
-export const WEB_AUDIO = IS_WEB && STREAM_BASE_URL !== "";
+export const WEB_AUDIO = IS_WEB && (STREAM_BASE_URL !== "" || AUDIO_ORIGIN !== "");
 
 /** URL del proxy de catálogo (Cloudflare Worker) usado solo en la versión web. */
 export const CATALOG_PROXY_URL: string =

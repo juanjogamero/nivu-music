@@ -2,7 +2,12 @@ import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/layout/app-shell";
 import { LoginForm } from "@/components/LoginForm";
+import { AccessScreen } from "@/components/access-screen";
+import { LoginShell } from "@/components/login-shell";
 import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
+import { useAccessSession, verifyAccess } from "@/lib/access";
+import { ACCESS_REQUIRED } from "@/lib/platform";
 import { FirebaseLibraryProvider } from "@/hooks/useLibrary";
 import { Toaster } from "@/components/ui/sonner";
 import { Loader2Icon } from "lucide-react";
@@ -18,6 +23,36 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   const { user, loading, continueAsGuest } = useAuth();
+  const session = useAccessSession();
+  const locked = ACCESS_REQUIRED && !session;
+
+  // Comprueba que la sesión sigue valiendo al abrir y al volver a la aplicación.
+  useEffect(() => {
+    if (!ACCESS_REQUIRED) return;
+    void verifyAccess();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void verifyAccess();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  // Con acceso por contraseña y sin cuentas en la nube, la contraseña ya es la
+  // cuenta: se entra directamente como invitado local.
+  useEffect(() => {
+    if (ACCESS_REQUIRED && session && !firebaseConfigured && !loading && !user) {
+      continueAsGuest();
+    }
+  }, [session, loading, user, continueAsGuest]);
+
+  if (locked) {
+    return (
+      <>
+        <AccessScreen />
+        <Toaster />
+      </>
+    );
+  }
 
   return (
     <>
@@ -32,52 +67,27 @@ function RootLayout() {
           </AppShell>
         </FirebaseLibraryProvider>
       ) : (
-        <main className="nivu-login">
-          <section className="nivu-login-intro" aria-label="NIVU Music">
-            <div className="nivu-wordmark">
-              <img src="/nivu-logo.svg" alt="" /> NIVU <span>MUSIC</span>
+        <LoginShell>
+          <span className="nivu-eyebrow">BIENVENIDO</span>
+          <h2>Vuelve a tu música</h2>
+          <p>Inicia sesión y sigue escuchando donde lo dejaste.</p>
+          {firebaseConfigured ? (
+            <LoginForm />
+          ) : (
+            <div className="nivu-setup-notice" role="status">
+              Las cuentas en la nube aún no están activadas en esta
+              instalación. Puedes usar NIVU Music sin cuenta: tus favoritos y
+              listas se guardan en este dispositivo.
             </div>
-            <div className="nivu-intro-copy">
-              <span className="nivu-eyebrow">TU MÚSICA, A TU MANERA</span>
-              <h1>
-                Todo lo que te mueve,
-                <br />
-                <em>en un mismo lugar.</em>
-              </h1>
-              <p>
-                Encuentra nueva música, organiza tus listas y vuelve a tus
-                favoritos con una experiencia hecha para escuchar.
-              </p>
-            </div>
-            <small>
-              Una experiencia basada en el proyecto de código abierto YTubic.
-            </small>
-          </section>
-          <section className="nivu-login-form">
-            <div className="nivu-mobile-wordmark">
-              <img src="/nivu-logo.svg" alt="" /> NIVU Music
-            </div>
-            <span className="nivu-eyebrow">BIENVENIDO</span>
-            <h2>Vuelve a tu música</h2>
-            <p>Inicia sesión y sigue escuchando donde lo dejaste.</p>
-            {firebaseConfigured ? (
-              <LoginForm />
-            ) : (
-              <div className="nivu-setup-notice" role="status">
-                Las cuentas en la nube aún no están activadas en esta
-                instalación. Puedes usar NIVU Music sin cuenta: tus favoritos y
-                listas se guardan en este dispositivo.
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={continueAsGuest}
-              className="nivu-guest-button"
-            >
-              Continuar sin cuenta
-            </button>
-          </section>
-        </main>
+          )}
+          <button
+            type="button"
+            onClick={continueAsGuest}
+            className="nivu-guest-button"
+          >
+            Continuar sin cuenta
+          </button>
+        </LoginShell>
       )}
       <Toaster />
     </>

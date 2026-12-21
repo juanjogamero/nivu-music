@@ -10,11 +10,14 @@ app de escritorio.
 ```bash
 cd server
 echo "TOKEN=$(openssl rand -hex 24)" > .env
-echo "ALLOWED_ORIGINS=https://tu-dominio.com" >> .env
+echo "ALLOWED_ORIGINS=https://tu-web.pages.dev" >> .env
+read -rsp "Contraseña de acceso: " p; echo "ACCESS_PASSWORD=$p" >> .env; unset p
 docker compose up -d --build
 ```
 
-Después pon HTTPS delante (necesario: la web usa HTTPS). Con Caddy:
+Después pon HTTPS delante (necesario: la web usa HTTPS). Con Nginx, copia
+[`nginx-audio.conf`](nginx-audio.conf) (ya incluye límites de peticiones, HTTP/2 y
+la IP real del cliente). Con Caddy basta:
 
 ```
 audio.tu-dominio.com {
@@ -22,19 +25,29 @@ audio.tu-dominio.com {
 }
 ```
 
-La URL que va en la web es `https://audio.tu-dominio.com/TU_TOKEN`:
+Prueba: `curl -I https://audio.tu-dominio.com/health` debe responder 200.
+
+## Cómo se protege el acceso
+
+La web **no lleva ningún secreto**. Se compila solo con el origen del servidor:
 
 ```bash
-VITE_STREAM_BASE_URL=https://audio.tu-dominio.com/TU_TOKEN pnpm exec vite build
+VITE_AUDIO_ORIGIN=https://audio.tu-dominio.com pnpm exec vite build
 ```
 
-Prueba: `curl -I https://audio.tu-dominio.com/health` debe responder 200.
+1. Al abrirla, pide la contraseña (`ACCESS_PASSWORD`) y la envía por HTTPS a `POST /login`.
+2. El servidor responde con una **sesión firmada** (HMAC con `TOKEN`) válida `SESSION_DAYS` días (90 por defecto). La web la guarda en el dispositivo y la usa en la URL del audio.
+3. Los intentos de contraseña se frenan: 8 fallos por IP en 15 minutos (y 300 por hora en total) bloquean el login, y cada fallo tarda 0,4 s. Nginx añade su propio límite por IP.
+4. `GET /SESIÓN/check` permite a la web saber si la sesión sigue siendo válida.
+5. **Revocar todas las sesiones:** cambia `TOKEN` en `.env` y reinicia. Cambiar `ACCESS_PASSWORD` solo afecta a nuevos accesos.
+
+`TOKEN` sigue valiendo como acceso directo (`/TOKEN/stream/ID`) para pruebas con `curl`, pero ya no se publica en ninguna parte. Pruebas: `node --test server/test/auth.test.mjs`.
 
 ## Avisos importantes
 
 - **YouTube y los servidores:** YouTube suele pedir «confirma que no eres un bot» a las IP de centros de datos (OVH incluido). Si pasa, hay que dar a yt-dlp un `cookies.txt` (`YTDLP_COOKIES`) de una cuenta secundaria, o usar un proxy residencial. No hay una solución definitiva y puede romperse en cualquier momento.
 - **Términos y derechos:** descargar audio de YouTube y servirlo a otras personas incumple las condiciones de YouTube y puede infringir derechos de autor. Úsalo en privado (tú y tu familia); no lo publiques como servicio abierto ni cobres por él.
-- **Coste:** el tráfico de audio sale de tu VPS (≈ 3–5 MB por canción). El TOKEN protege el acceso, pero cualquiera que abra la web lo lleva embebido: limita `ALLOWED_ORIGINS` y no compartas la URL de la web.
+- **Coste:** el tráfico de audio sale de tu VPS (≈ 3–5 MB por canción). El acceso va protegido por contraseña y sesiones firmadas (ver arriba); aun así, usa una contraseña larga y limita `ALLOWED_ORIGINS`.
 - **Capacidad:** 4 descargas simultáneas y 120 peticiones/minuto por IP (ajustables). Un VPS pequeño sirve a unas pocas personas.
 
 ## Si YouTube pide «confirma que no eres un bot»
