@@ -89,10 +89,22 @@ function download(id) {
         "-o", path.join(work, "audio.%(ext)s"),
       ];
       args.push(...EXTRA);
-      if (COOKIES) args.push("--cookies", COOKIES);
       args.push(`https://www.youtube.com/watch?v=${id}`);
       await fsp.rm(work, { recursive: true, force: true });
       await fsp.mkdir(work, { recursive: true });
+      // yt-dlp reescribe el fichero de cookies al terminar: se le da una copia
+      // por descarga (el original puede estar montado en solo lectura).
+      if (COOKIES) {
+        try {
+          if ((await fsp.stat(COOKIES)).size > 0) {
+            const copy = path.join(work, "cookies.txt");
+            await fsp.copyFile(COOKIES, copy);
+            args.splice(args.length - 1, 0, "--cookies", copy);
+          }
+        } catch (e) {
+          console.error(`[stream] cookies no utilizables (${e.code || e.message})`);
+        }
+      }
       const child = spawn(YTDLP, args, { stdio: ["ignore", "ignore", "inherit"] });
       const ok = await new Promise((resolve) => {
         const timer = setTimeout(() => {

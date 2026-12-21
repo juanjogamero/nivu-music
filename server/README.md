@@ -36,3 +36,11 @@ Prueba: `curl -I https://audio.tu-dominio.com/health` debe responder 200.
 - **Términos y derechos:** descargar audio de YouTube y servirlo a otras personas incumple las condiciones de YouTube y puede infringir derechos de autor. Úsalo en privado (tú y tu familia); no lo publiques como servicio abierto ni cobres por él.
 - **Coste:** el tráfico de audio sale de tu VPS (≈ 3–5 MB por canción). El TOKEN protege el acceso, pero cualquiera que abra la web lo lleva embebido: limita `ALLOWED_ORIGINS` y no compartas la URL de la web.
 - **Capacidad:** 4 descargas simultáneas y 120 peticiones/minuto por IP (ajustables). Un VPS pequeño sirve a unas pocas personas.
+
+## Si YouTube pide «confirma que no eres un bot»
+
+1. Usa una **cuenta de Google secundaria** (nunca la principal: YouTube puede limitarla).
+2. En una ventana privada del navegador, inicia sesión en youtube.com con esa cuenta y exporta las cookies de `youtube.com` en formato Netscape (extensión «Get cookies.txt LOCALLY»). Cierra la ventana privada después, para que la sesión no rote las cookies.
+3. Copia el fichero al servidor como `server/cookies.txt` (`scp`) y reinicia: `sudo docker compose up -d --build`.
+
+`docker-compose.yml` monta `./cookies.txt` en el contenedor. Crea el fichero antes (`touch cookies.txt`) o Docker creará una carpeta con ese nombre. Un fichero vacío se ignora. Las cookies caducan: si vuelve a fallar, repite el proceso. `cookies.txt` está en `.gitignore`.

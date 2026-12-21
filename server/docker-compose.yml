@@ -5,7 +5,10 @@ services:
     environment:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
     ports:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
+    volumes:
+      - ./cookies.txt:/run/cookies.txt:ro   # crea el fichero antes: `touch cookies.txt`
     tmpfs:
       - /cache:size=2g,uid=1000
