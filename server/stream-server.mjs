@@ -77,18 +77,22 @@ function download(id) {
   if (inflight.has(id)) return inflight.get(id);
   const job = (async () => {
     await acquireSlot();
-    const part = path.join(CACHE_DIR, `${id}.part`);
+    // yt-dlp decide la extensión final, así que descarga en una carpeta propia
+    // y después se localiza el fichero resultante.
+    const work = path.join(CACHE_DIR, `.dl-${id}`);
     const final = filePath(id);
     try {
       const args = [
         "-f", "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
         "--no-playlist", "--no-warnings", "--no-part", "-q",
         "--retries", "5", "--extractor-retries", "3", "--socket-timeout", "15",
-        "-o", part,
+        "-o", path.join(work, "audio.%(ext)s"),
       ];
       args.push(...EXTRA);
       if (COOKIES) args.push("--cookies", COOKIES);
       args.push(`https://www.youtube.com/watch?v=${id}`);
+      await fsp.rm(work, { recursive: true, force: true });
+      await fsp.mkdir(work, { recursive: true });
       const child = spawn(YTDLP, args, { stdio: ["ignore", "ignore", "inherit"] });
       const ok = await new Promise((resolve) => {
         const timer = setTimeout(() => {
@@ -106,13 +110,18 @@ function download(id) {
         });
       });
       if (!ok) return false;
-      await fsp.rename(part, final);
+      const out = (await fsp.readdir(work)).find((n) => n.startsWith("audio.") && !n.endsWith(".part"));
+      if (!out) {
+        console.error(`[stream] ${id}: yt-dlp terminó sin generar audio`);
+        return false;
+      }
+      await fsp.rename(path.join(work, out), final);
       return true;
     } catch (e) {
       console.error(`[stream] ${id}: ${e.message}`);
       return false;
     } finally {
-      await fsp.rm(part, { force: true }).catch(() => {});
+      await fsp.rm(work, { recursive: true, force: true }).catch(() => {});
       releaseSlot();
       inflight.delete(id);
     }
