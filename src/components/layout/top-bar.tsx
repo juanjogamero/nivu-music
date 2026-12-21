@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { invoke, isTauri } from "@/lib/platform";
+import { invoke, isTauri, IS_WEB } from "@/lib/platform";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -50,6 +50,7 @@ import {
   WINDOW_CHROME_ATTR,
 } from "@/components/ui/dialog";
 import { IconX } from "@tabler/icons-react";
+import { HeaderSearch } from "@/components/layout/header-search";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { useLayoutStore, type LayoutMode } from "@/lib/store/layout";
@@ -223,7 +224,11 @@ export function TopBar() {
 
         {/* Drag spacer — fills remaining width so the user can grab
             almost anywhere in the bar to move the window. */}
-        <div data-tauri-drag-region className="h-full flex-1" />
+        {IS_WEB && !fullscreen ? (
+          <HeaderSearch />
+        ) : (
+          <div data-tauri-drag-region className="h-full flex-1" />
+        )}
       </header>
 
       {/* Keeps the window draggable by its title bar while a dialog is

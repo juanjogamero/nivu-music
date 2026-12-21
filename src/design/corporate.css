@@ -2,115 +2,115 @@
    upstream playback, routing, and account logic remain easy to review. */
 :root,
 .dark {
-  --brand: #c5af82;
-  --brand-rgb: 197, 175, 130;
-  --brand-foreground: #111d20;
-  --background: #10191d;
-  --foreground: #f2f1e9;
-  --card: #1b262a;
-  --card-foreground: #f2f1e9;
-  --popover: #233035;
-  --popover-foreground: #f2f1e9;
-  --primary: #c5af82;
-  --primary-foreground: #111d20;
-  --secondary: #2b3a3f;
-  --secondary-foreground: #ebede7;
-  --muted: #253237;
-  --muted-foreground: #a4b1b1;
-  --accent: #35433e;
-  --accent-foreground: #f3eddf;
-  --border: rgba(209, 216, 205, 0.14);
-  --input: rgba(209, 216, 205, 0.17);
-  --ring: #c5af82;
-  --sidebar: #142125;
-  --sidebar-foreground: #d7ddda;
-  --sidebar-primary: #c5af82;
-  --sidebar-primary-foreground: #111d20;
-  --sidebar-accent: rgba(197, 175, 130, 0.14);
-  --sidebar-accent-foreground: #e0c995;
-  --sidebar-border: rgba(209, 216, 205, 0.13);
-  --sidebar-ring: #c5af82;
-  --surface: rgba(22, 33, 37, 0.98);
-  --surface-hover: rgba(38, 53, 56, 0.98);
-  --surface-active: rgba(49, 62, 63, 0.98);
-  --hairline: rgba(209, 216, 205, 0.15);
+  --brand: #46e79b;
+  --brand-rgb: 70, 231, 155;
+  --brand-foreground: #04120b;
+  --background: #060707;
+  --foreground: #fafafa;
+  --card: #121313;
+  --card-foreground: #fafafa;
+  --popover: #1c1e1e;
+  --popover-foreground: #fafafa;
+  --primary: #46e79b;
+  --primary-foreground: #04120b;
+  --secondary: #1c1e1e;
+  --secondary-foreground: #fafafa;
+  --muted: #1c1e1e;
+  --muted-foreground: #a9aeae;
+  --accent: #292b2b;
+  --accent-foreground: #fafafa;
+  --border: #ffffff17;
+  --input: #ffffff1f;
+  --ring: #46e79b;
+  --sidebar: #121313;
+  --sidebar-foreground: #e8eaea;
+  --sidebar-primary: #46e79b;
+  --sidebar-primary-foreground: #04120b;
+  --sidebar-accent: rgba(70, 231, 155, 0.14);
+  --sidebar-accent-foreground: #46e79b;
+  --sidebar-border: #ffffff17;
+  --sidebar-ring: #46e79b;
+  --surface: #1c1e1e;
+  --surface-hover: #292b2b;
+  --surface-active: #333535;
+  --hairline: #ffffff17;
   --titlebar-hover: rgba(255, 255, 255, 0.07);
-  --slider-track: rgba(197, 175, 130, 0.24);
-  --slider-thumb: #d1bc8e;
-  --slider-thumb-glow: 0 0 0 3px rgba(197, 175, 130, 0.15);
-  --slider-thumb-glow-strong: 0 0 0 4px rgba(197, 175, 130, 0.24);
-  --acc1: #c5af82;
-  --acc1rgb: 197, 175, 130;
-  --acc2: #e0c995;
-  --acc3: #efe0bb;
-  --acc4: #9c8058;
-  --acc5: #d4bb8e;
-  --t1: #f5f4ed;
-  --t2: #e4e6df;
-  --t3: #c6cfca;
-  --t4: #abb9b5;
-  --t5: #96a9a7;
-  --t6: #899a99;
-  --t7: #748684;
-  --t8: #647574;
-  --t9: #556765;
-  --t10: #465856;
-  --tph: #94a5a1;
-  --win: #10191d;
-  --surf1: #152126;
-  --surf2: #1c292e;
-  --surf3: #182529;
-  --surf4: #26363b;
-  --surf5: #2d3f43;
-  --surf6: #34474a;
-  --surf7: #40545a;
-  --desk1: #15282a;
-  --desk2: #111c21;
-  --desk3: #0c1519;
-  --sidepanel: #152126;
-  --glass1: rgba(21, 33, 38, 0.98);
-  --glass2: rgba(28, 41, 46, 0.98);
-  --glass3: rgba(27, 38, 42, 0.97);
-  --glass4: rgba(33, 46, 49, 0.98);
-  --glass5: rgba(27, 40, 43, 0.98);
-  --glass6: rgba(22, 35, 38, 0.99);
-  --g6a: rgba(10, 21, 25, 0.48);
-  --g6b: rgba(10, 21, 25, 0.62);
-  --g9a: rgba(13, 26, 29, 0.45);
-  --g9b: rgba(13, 26, 29, 0.28);
-  --g9c: rgba(13, 26, 29, 0.89);
-  --g9d: rgba(13, 26, 29, 0.66);
-  --fs-title: #f5f4ed;
-  --fs-sub: #d8c49c;
-  --fs-label: #b7c5be;
-  --fs-txt: #e4e6df;
-  --fs-txt2: #c6cfca;
-  --fs-txt3: #abb9b5;
-  --fs-time: #96a9a7;
-  --fs-seg: #899a99;
+  --slider-track: rgba(70, 231, 155, 0.24);
+  --slider-thumb: #46e79b;
+  --slider-thumb-glow: 0 0 0 3px rgba(70, 231, 155, 0.15);
+  --slider-thumb-glow-strong: 0 0 0 4px rgba(70, 231, 155, 0.24);
+  --acc1: #46e79b;
+  --acc1rgb: 70, 231, 155;
+  --acc2: #46e79b;
+  --acc3: #b9f6d9;
+  --acc4: #2fb878;
+  --acc5: #7df0b9;
+  --t1: #fafafa;
+  --t2: #eceeee;
+  --t3: #d3d6d6;
+  --t4: #bfc3c3;
+  --t5: #a9aeae;
+  --t6: #9a9f9f;
+  --t7: #868b8b;
+  --t8: #747979;
+  --t9: #5f6464;
+  --t10: #4a4e4e;
+  --tph: #8e9393;
+  --win: #060707;
+  --surf1: #121313;
+  --surf2: #1c1e1e;
+  --surf3: #161717;
+  --surf4: #292b2b;
+  --surf5: #303232;
+  --surf6: #383a3a;
+  --surf7: #444646;
+  --desk1: #121313;
+  --desk2: #0c0d0d;
+  --desk3: #060707;
+  --sidepanel: #121313;
+  --glass1: rgba(18, 19, 19, 0.98);
+  --glass2: rgba(18, 19, 19, 0.98);
+  --glass3: rgba(18, 19, 19, 0.98);
+  --glass4: rgba(18, 19, 19, 0.98);
+  --glass5: rgba(18, 19, 19, 0.98);
+  --glass6: rgba(18, 19, 19, 0.98);
+  --g6a: rgba(6, 7, 7, 0.5);
+  --g6b: rgba(6, 7, 7, 0.5);
+  --g9a: rgba(6, 7, 7, 0.5);
+  --g9b: rgba(6, 7, 7, 0.5);
+  --g9c: rgba(6, 7, 7, 0.5);
+  --g9d: rgba(6, 7, 7, 0.5);
+  --fs-title: #fafafa;
+  --fs-sub: #46e79b;
+  --fs-label: #c9cdcd;
+  --fs-txt: #c9cdcd;
+  --fs-txt2: #c9cdcd;
+  --fs-txt3: #c9cdcd;
+  --fs-time: #c9cdcd;
+  --fs-seg: #c9cdcd;
 }
 
 /* A more deliberate hierarchy: calm surfaces, visible navigation, restrained
    highlights. These selectors only affect the shared shell and its sidebar. */
 .corporate-shell {
-  background: #10191d;
+  background: #060707;
   font-feature-settings: "ss01" on;
 }
 .corporate-shell > header {
-  background: #111d21;
-  border-bottom: 1px solid rgba(215, 226, 218, 0.12);
+  background: #060707;
+  border-bottom: 1px solid #ffffff17;
 }
 .corporate-shell [data-slot="sidebar-inner"] {
-  background: #142125;
-  border-color: rgba(215, 226, 218, 0.12);
+  background: #121313;
+  border-color: #ffffff17;
   box-shadow: none;
 }
 .corporate-shell [data-slot="sidebar-header"] {
   padding-bottom: 1.15rem;
-  border-bottom: 1px solid rgba(215, 226, 218, 0.12);
+  border-bottom: 1px solid #ffffff17;
 }
 .corporate-shell [data-slot="sidebar-group-label"] {
-  color: #849a97;
+  color: #a9aeae;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -122,16 +122,16 @@
   font-weight: 560;
 }
 .corporate-shell [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: rgba(197, 175, 130, 0.13);
-  color: #e7d4a9;
-  box-shadow: inset 2px 0 #c5af82;
+  background: rgba(70, 231, 155, 0.13);
+  color: #fafafa;
+  box-shadow: inset 2px 0 #46e79b;
 }
 .corporate-shell [data-slot="sidebar-footer"] {
-  border-top: 1px solid rgba(215, 226, 218, 0.12);
+  border-top: 1px solid #ffffff17;
 }
 .corporate-shell aside.fixed.right-2 {
-  background: #18262a;
-  border: 1px solid rgba(215, 226, 218, 0.15);
+  background: #1c1e1e;
+  border: 1px solid #ffffff17;
   box-shadow: 0 12px 35px rgba(2, 9, 12, 0.19);
 }
 .corporate-shell h1,
@@ -141,7 +141,7 @@
 }
 .corporate-shell button:focus-visible,
 .corporate-shell a:focus-visible {
-  outline: 2px solid #d6bd8b;
+  outline: 2px solid #46e79b;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -158,7 +158,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(390px, 0.75fr);
   min-height: 100dvh;
-  background: #10191d;
+  background: #060707;
 }
 .nivu-login-intro {
   display: flex;
@@ -168,18 +168,18 @@
   background:
     radial-gradient(
       circle at 85% 20%,
-      rgba(197, 175, 130, 0.13),
+      rgba(70, 231, 155, 0.13),
       transparent 40%
     ),
-    linear-gradient(140deg, #1d3335, #142125 52%, #0f1b1e);
-  border-right: 1px solid rgba(215, 226, 218, 0.12);
+    linear-gradient(140deg, #121313, #121313 52%, #060707);
+  border-right: 1px solid #ffffff17;
 }
 .nivu-wordmark,
 .nivu-mobile-wordmark {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #f5f4ed;
+  color: #fafafa;
   font-weight: 800;
   font-size: 21px;
   letter-spacing: 0.015em;
@@ -192,13 +192,13 @@
 }
 .nivu-wordmark span {
   font-size: 10px;
-  color: #c5af82;
+  color: #46e79b;
   letter-spacing: 0.22em;
   margin-left: 2px;
 }
 .nivu-eyebrow {
   display: block;
-  color: #c5af82;
+  color: #46e79b;
   font-weight: 800;
   font-size: 11px;
   letter-spacing: 0.19em;
@@ -208,22 +208,22 @@
   font-weight: 730;
   line-height: 1.13;
   letter-spacing: -0.055em;
-  color: #f5f4ed;
+  color: #fafafa;
   margin: 19px 0 23px;
 }
 .nivu-intro-copy h1 em {
   font-style: normal;
-  color: #d4be91;
+  color: #46e79b;
 }
 .nivu-intro-copy p {
   font-size: 16px;
   line-height: 1.7;
-  color: #b1c2bd;
+  color: #a9aeae;
   max-width: 530px;
 }
 .nivu-login-intro small {
   font-size: 11px;
-  color: #9badab;
+  color: #a9aeae;
 }
 .nivu-login-form {
   display: flex;
@@ -235,7 +235,7 @@
   margin: auto;
 }
 .nivu-login-form h2 {
-  color: #f5f4ed;
+  color: #fafafa;
   font-size: clamp(28px, 3vw, 38px);
   font-weight: 740;
   letter-spacing: -0.045em;
@@ -243,7 +243,7 @@
 }
 .nivu-login-form > p {
   font-size: 14px;
-  color: #a6b8b2;
+  color: #a9aeae;
   margin-bottom: 32px;
 }
 .nivu-login-form form {
@@ -252,31 +252,31 @@
 .nivu-login-form input {
   height: 46px;
   border-radius: 9px;
-  background: #1a292d;
-  border-color: #435654;
-  color: #f5f4ed;
+  background: #1c1e1e;
+  border-color: #ffffff26;
+  color: #fafafa;
 }
 .nivu-login-form input:focus {
-  outline: 2px solid #c5af82;
+  outline: 2px solid #46e79b;
   outline-offset: 1px;
 }
 .nivu-login-form form button[type="submit"] {
   width: 100%;
   height: 46px;
   border-radius: 9px;
-  color: #111d20;
+  color: #04120b;
   font-weight: 700;
   margin-top: 8px;
 }
 .nivu-login-form label {
-  color: #c6d1cc;
+  color: #a9aeae;
 }
 .nivu-setup-notice {
   border-radius: 11px;
   padding: 20px;
-  background: #25342f;
-  border: 1px solid #72644a;
-  color: #ecdebe;
+  background: #1c1e1e;
+  border: 1px solid #ffffff26;
+  color: #fafafa;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -349,15 +349,15 @@
   min-height: 48px;
   width: 100%;
   border-radius: 11px;
-  border: 1px solid rgb(236 222 190 / 0.35);
+  border: 1px solid rgb(250 250 250 / 0.35);
   background: transparent;
-  color: #ecdebe;
+  color: #fafafa;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 .nivu-guest-button:hover {
-  background: rgb(236 222 190 / 0.08);
+  background: rgb(250 250 250 / 0.08);
 }
 
 .nivu-access-error {

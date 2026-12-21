@@ -1,0 +1,237 @@
+/* Diseño WAVE aplicado a NIVU Music (tomado del frontend de wave-music):
+   fondo #060707, paneles #121313, acento menta #46E79B, Inter, cabecera de
+   68 px con buscador, sidebar y panel central en tarjetas redondeadas,
+   botones tipo "pill" y navegación inferior plana en móvil. Solo estilos:
+   no toca la lógica de reproducción ni el acceso. */
+:root {
+  --wave-bg: #060707;
+  --wave-base: #121313;
+  --wave-layer: #1c1e1e;
+  --wave-hover: #292b2b;
+  --wave-fg: #fafafa;
+  --wave-muted: #a9aeae;
+  --wave-line: #ffffff17;
+  --wave-accent: #46e79b;
+  --wave-radius: 14px;
+  --titlebar-h: 68px;
+}
+.corporate-shell {
+  background: var(--wave-bg);
+  font-family: "Inter Variable", Inter, Arial, sans-serif;
+  font-size: 14px;
+  letter-spacing: -0.014em;
+  font-feature-settings: normal;
+}
+.corporate-shell button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.corporate-shell button,
+.corporate-shell a {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    opacity 0.16s,
+    transform 0.16s;
+}
+.corporate-shell button:focus-visible,
+.corporate-shell a:focus-visible,
+.corporate-shell input:focus-visible {
+  outline: 2px solid var(--wave-accent);
+  outline-offset: 3px;
+}
+.corporate-shell h1 {
+  font-size: clamp(29px, 3vw, 46px);
+  letter-spacing: -0.055em;
+  font-weight: 780;
+  line-height: 1.12;
+}
+.corporate-shell h2 {
+  font-size: clamp(21px, 1.8vw, 27px);
+  letter-spacing: -0.041em;
+  font-weight: 740;
+}
+.corporate-shell h3 {
+  letter-spacing: -0.028em;
+}
+
+/* ── Cabecera (solo web de escritorio) ─────────────────────────────── */
+[data-web="true"] .corporate-shell > header,
+.corporate-shell[data-web="true"] > header {
+  height: 68px;
+  gap: 16px;
+  padding: 0 16px;
+  background: var(--wave-bg);
+  border-bottom: 0;
+}
+.corporate-shell[data-web="true"] > header > div:first-child {
+  padding-left: 0;
+}
+.wave-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  max-width: 480px;
+  height: 44px;
+  margin: 0 auto 0 8px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--wave-layer);
+  border: 1px solid transparent;
+  color: var(--wave-muted);
+  transition:
+    border-color 0.16s,
+    background-color 0.16s;
+}
+.wave-search:hover {
+  background: var(--wave-hover);
+}
+.wave-search:focus-within {
+  border-color: var(--wave-fg);
+  background: var(--wave-hover);
+}
+.wave-search svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.wave-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0 !important;
+  color: var(--wave-fg);
+  font: inherit;
+}
+.wave-search input::placeholder {
+  color: var(--wave-muted);
+}
+.wave-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.wave-search kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--wave-line);
+  background: var(--wave-base);
+  color: var(--wave-muted);
+}
+@media (max-width: 767px) {
+  .wave-search kbd {
+    display: none;
+  }
+}
+
+/* ── Sidebar: tarjeta redondeada sin borde ─────────────────────────── */
+.corporate-shell [data-slot="sidebar-inner"] {
+  background: var(--wave-base);
+  border: 0;
+  border-radius: var(--wave-radius);
+}
+.corporate-shell [data-slot="sidebar-header"] {
+  border-bottom: 0;
+  padding: 18px 18px 10px;
+}
+.corporate-shell [data-slot="sidebar-footer"] {
+  border-top: 0;
+}
+.corporate-shell [data-slot="sidebar-group-label"] {
+  display: none; /* WAVE no usa rótulos de sección */
+}
+.corporate-shell [data-slot="sidebar-menu-button"] {
+  min-height: 42px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--wave-muted);
+  padding-inline: 12px;
+  gap: 12px;
+}
+.corporate-shell [data-slot="sidebar-menu-button"]:hover {
+  background: var(--wave-layer);
+  color: var(--wave-fg);
+}
+.corporate-shell [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: var(--wave-hover);
+  color: var(--wave-fg);
+  box-shadow: none;
+}
+.corporate-shell [data-slot="sidebar-menu-button"][data-active="true"] svg {
+  color: var(--wave-accent);
+}
+
+/* ── Panel central: tarjeta redondeada ─────────────────────────────── */
+.corporate-shell main.app-scroll {
+  background: var(--wave-base);
+  border-radius: var(--wave-radius);
+  margin: 0 8px 8px 0;
+}
+.corporate-shell main.app-scroll .app-scroll-content {
+  padding-inline: clamp(16px, 2vw, 30px);
+}
+
+/* ── Reproductor ───────────────────────────────────────────────────── */
+.corporate-shell aside.fixed.right-2 {
+  background: var(--wave-layer);
+  border: 0;
+  border-radius: var(--wave-radius);
+}
+
+/* ── Móvil: cabecera compacta y barra inferior plana ──────────────── */
+.corporate-shell nav[aria-label="Navegación principal"] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--wave-bg);
+}
+.corporate-shell nav[aria-label="Navegación principal"] a {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--wave-muted);
+}
+.corporate-shell nav[aria-label="Navegación principal"] a.text-primary {
+  color: var(--wave-accent);
+}
+@media (max-width: 767px) {
+  .corporate-shell[data-web="true"] > header {
+    height: 56px;
+    padding: 0 12px;
+  }
+  .corporate-shell main.app-scroll {
+    margin: 0;
+    border-radius: 0;
+    background: var(--wave-bg);
+  }
+}
+
+/* ── Acceso (pantalla de contraseña) ───────────────────────────────── */
+.nivu-login-intro {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(70, 231, 155, 0.14), transparent 42%),
+    var(--wave-base);
+}
+.nivu-login-form form button[type="submit"] {
+  border-radius: 999px;
+  background: var(--wave-accent);
+  color: #04120b;
+}
+.nivu-login-form input {
+  border-radius: 999px;
+  padding-inline: 18px;
+}
+.nivu-guest-button {
+  border-radius: 999px;
+}
+
+@media (max-width: 767px) {
+  /* En móvil solo queda el menú "⋯" y el buscador; el resto va en la barra inferior. */
+  .corporate-shell[data-web="true"] > header > div:first-child > :not(:first-child) {
+    display: none;
+  }
+  .wave-search {
+    margin: 0;
+    max-width: none;
+  }
+}

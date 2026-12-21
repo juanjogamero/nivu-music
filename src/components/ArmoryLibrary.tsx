@@ -244,7 +244,7 @@ function LibraryContent() {
           <button
             type="button"
             onClick={() => setLikedSongsOpen(true)}
-            className="relative isolate flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[linear-gradient(115deg,rgba(188,126,37,0.88),rgba(169,67,113,0.86)_58%,rgba(72,40,67,0.9))] p-6 text-left shadow-[0_16px_44px_-28px_rgba(198,107,91,0.55)] transition-transform hover:scale-[1.005]"
+            className="relative isolate flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[linear-gradient(115deg,#3d2bc0,#7f67ea_62%,#1c1e1e)] p-6 text-left shadow-[0_16px_44px_-28px_rgba(198,107,91,0.55)] transition-transform hover:scale-[1.005]"
             aria-label={`Abrir canciones favoritas, ${songs.length} canciones`}
           >
             <div
@@ -530,7 +530,7 @@ function LikedSongsDetail({
       </Button>
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex min-w-0 items-center gap-4">
-          <div className="grid size-24 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#bd7e25,#a94371)]">
+          <div className="grid size-24 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#4a2fd1,#a58cf5)]">
             <HeartIcon className="size-11 fill-white text-white" />
           </div>
           <div className="min-w-0">

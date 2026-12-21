@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import "./design/corporate.css";
+import "./design/wave.css";
 // Applies the Interface font setting to <html> in both windows.
 import "./lib/interface-font";
 
