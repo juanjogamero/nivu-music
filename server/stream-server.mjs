@@ -486,6 +486,8 @@ const server = http.createServer(async (req, res) => {
     const file = filePath(id);
     if (kind === "prefetch") {
       if (fs.existsSync(file)) return text(200, "ok");
+      // Se deja siempre un hueco libre para lo que el usuario reproduce de verdad.
+      if (!inflight.has(id) && active >= MAX_DOWNLOADS - 1) return text(202, "ocupado");
       void download(id);
       return text(202, "descargando");
     }

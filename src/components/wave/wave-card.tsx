@@ -1,3 +1,4 @@
+import { warmOne } from "@/lib/prefetch";
 import { useState, type MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -140,7 +141,11 @@ export function WaveCard({ item }: { item: ShelfItem }) {
   const play = () => usePlaybackStore.getState().playNow(song);
   return (
     <TrackContextMenu item={song}>
-      <article className="card">
+      <article
+        className="card"
+        onPointerEnter={() => warmOne(song)}
+        onTouchStart={() => warmOne(song)}
+      >
         <div className="artBox">
           <button type="button" aria-label={`Reproducir ${song.title}`} onClick={play}>
             {art}

@@ -7,6 +7,7 @@ import { WaveChips, WaveQuick } from "@/components/wave/wave-home-top";
 import { IS_WEB } from "@/lib/platform";
 import { fetchForYouShelf } from "@/lib/recommendations";
 import { useAuth } from "@/hooks/useAuth";
+import { warmItems } from "@/lib/prefetch";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { HomeConfigureDialog } from "@/components/shared/home-configure-dialog";
 import { Button } from "@/components/ui/button";
@@ -95,6 +96,13 @@ function HomePage() {
     .map(({ s }) => s);
 
   const shelves = forYou ? [forYou, ...feedShelves] : feedShelves;
+  // Resuelve por adelantado las primeras canciones visibles: al pulsar Play ya están listas.
+  const firstShelf = shelves[0];
+  const secondShelf = shelves[1];
+  useEffect(() => {
+    if (firstShelf) warmItems(firstShelf.items, 4);
+    if (secondShelf) warmItems(secondShelf.items, 2);
+  }, [firstShelf, secondShelf]);
   const [configuring, setConfiguring] = useState(false);
   const queryClient = useQueryClient();
   // A fresh first page rather than a refetch of every loaded page: the

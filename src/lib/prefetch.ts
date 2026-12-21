@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { ShelfItem } from "@/lib/innertube/types";
 import { WEB_AUDIO } from "@/lib/platform";
 import { getStreamBaseUrl } from "@/lib/stream";
 import { usePlaybackStore } from "@/lib/store/playback";
@@ -26,6 +27,30 @@ async function ask(videoId: string) {
   } catch {
     asked.delete(videoId); // se reintentará en el próximo cambio
   }
+}
+
+/** Pide por adelantado canciones que se ven en pantalla (carruseles, hover). */
+export function warmItems(items: ShelfItem[], max = 4) {
+  if (!WEB_AUDIO) return;
+  const bySource = useTrackSourceStore.getState().byVideoId;
+  let n = 0;
+  for (const it of items) {
+    if (n >= max) break;
+    const id =
+      it.kind === "song" || it.kind === "video"
+        ? it.id
+        : it.kind === "playlist"
+          ? it.playableVideoId
+          : undefined;
+    if (!id) continue;
+    n++;
+    void ask(resolveStreamId(id, bySource));
+  }
+}
+
+/** Una sola canción (al pasar el ratón o tocar la tarjeta). */
+export function warmOne(item: ShelfItem) {
+  warmItems([item], 1);
 }
 
 /**
