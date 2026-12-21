@@ -52,8 +52,11 @@ const inflight = new Map();
 let active = 0;
 const waiting = [];
 
-await fsp.rm(CACHE_DIR, { recursive: true, force: true });
+// Vaciar el contenido (no la carpeta: en Docker es un punto de montaje y no se puede borrar).
 await fsp.mkdir(CACHE_DIR, { recursive: true });
+for (const name of await fsp.readdir(CACHE_DIR)) {
+  await fsp.rm(path.join(CACHE_DIR, name), { recursive: true, force: true });
+}
 
 const filePath = (id) => path.join(CACHE_DIR, `${id}.webm`);
 
