@@ -2,7 +2,7 @@ FROM node:22-slim
 # yt-dlp en su forma "zipapp" (arranca en ~0,5 s; el binario empaquetado con
 # PyInstaller tardaba 1-2 s solo en descomprimirse en cada descarga) y propiedad
 # del usuario node, para que pueda actualizarse a sí mismo (antes no podía).
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3-minimal \
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3 \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /opt/ytdlp /home/node/.cache \
  && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /opt/ytdlp/yt-dlp \
