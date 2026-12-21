@@ -1,4 +1,4 @@
-import { isTauri } from "@/lib/platform";
+import { CATALOG_PROXY_URL, isTauri } from "@/lib/platform";
 import type { ShelfItem, ShelfMore, Thumbnail } from "./types";
 
 export type YtNode = Record<string, any>;
@@ -104,9 +104,18 @@ export async function innertubePost(
       body: JSON.stringify({ context: buildContext(), ...body }),
     });
   } else {
-    res = await fetch(url, {
+    // Navegador: YouTube no admite CORS, así que las peticiones pasan por el
+    // proxy de catálogo propio. Cabeceras como User-Agent u Origin las pone el
+    // proxy, porque el navegador no permite fijarlas.
+    if (!CATALOG_PROXY_URL) {
+      throw new Error(
+        "Falta VITE_CATALOG_PROXY_URL: la versión web necesita el proxy de catálogo (ver worker/README.md).",
+      );
+    }
+    const proxied = `${CATALOG_PROXY_URL.replace(/\/$/, "")}/innertube/${endpoint}`;
+    res = await fetch(proxied, {
       method: "POST",
-      headers: { ...BASE_HEADERS, ...visitorHeader },
+      headers: { "Content-Type": "application/json", ...visitorHeader },
       body: JSON.stringify({ context: buildContext(), ...body }),
     });
   }

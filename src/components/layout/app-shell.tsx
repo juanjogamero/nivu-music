@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { invoke, isTauri } from "@/lib/platform";
+import { invoke, isTauri, IS_WEB } from "@/lib/platform";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useYoutubeEngine, YoutubePlayerPanel } from "@/lib/youtube-engine";
+import { MobilePlayerBar, MobileTabBar } from "@/components/layout/mobile-chrome";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopBar } from "@/components/layout/top-bar";
@@ -79,9 +82,15 @@ function useGlobalShortcuts() {
   }, []);
 }
 
+// IS_WEB es constante durante toda la vida de la página, así que la elección
+// del motor no cambia entre renderizados.
+const usePlaybackEngine = IS_WEB ? useYoutubeEngine : useAudioEngine;
+const useDeckEngine = IS_WEB ? () => {} : useDjEngine;
+
 export function AppShell({ children }: { children: ReactNode }) {
-  useAudioEngine();
-  useDjEngine();
+  usePlaybackEngine();
+  useDeckEngine();
+  const isMobile = useIsMobile();
   useYtdlpSetup();
   useWhatsNewOnUpdate();
   useDeepLinks();
@@ -91,7 +100,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useCacheAutoClean();
   usePlaybackNotifications();
   useLastfmScrobbler();
-  const mode = useLayoutStore((s) => s.mode);
+  const storedMode = useLayoutStore((s) => s.mode);
+  // En la web solo existe la barra inferior: no hay ventana flotante.
+  const mode = IS_WEB ? "bottom" : storedMode;
   const setMode = useLayoutStore((s) => s.setMode);
   const sidebarWidth = useLayoutStore((s) => s.sidebarWidth);
   const playerWidth = useLayoutStore((s) => s.playerWidth);
@@ -207,7 +218,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           } as React.CSSProperties
         }
       >
-        <div className="corporate-shell relative flex h-screen w-screen flex-col overflow-hidden bg-background">
+        <div
+          className="corporate-shell relative flex h-dvh w-screen flex-col overflow-hidden bg-background"
+          data-web={IS_WEB ? "true" : undefined}
+          data-has-track={hasTrack ? "true" : "false"}
+        >
           {background === "ambient" && <BackgroundCover />}
           {/* Custom title bar spans the full window width so the
               Windows-style min/max/close buttons land in the actual
@@ -256,7 +271,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                     (our horizontal carousels would never clip). */}
                 <EntityScroller mainRef={mainRef}>{children}</EntityScroller>
               </div>
-              {mode === "bottom" && hasTrack && <PlayerBarBottom />}
+              {mode === "bottom" && hasTrack && !isMobile && <PlayerBarBottom />}
+              {IS_WEB && isMobile && (
+                <>
+                  <MobilePlayerBar />
+                  <MobileTabBar />
+                </>
+              )}
             </div>
             {mode === "right" && hasTrack && <PlayerBar />}
             {mode === "right" && hasTrack && <PlayerResizeHandle />}
@@ -264,7 +285,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <DragSnapOverlay />
           <FullscreenPlayer />
-          <WindowResizeHandles disabled={IS_MAC} />
+          {!IS_WEB && <WindowResizeHandles disabled={IS_MAC} />}
+          {IS_WEB && <YoutubePlayerPanel />}
           <SettingsDialog />
           <WhatsNewDialog />
         </div>

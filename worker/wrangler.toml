@@ -1,0 +1,7 @@
+name = "nivu-catalog-proxy"
+main = "catalog-proxy.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Sustituye por el dominio donde publiques la web (separados por comas).
+ALLOWED_ORIGINS = "http://localhost:1420,http://localhost:4173"

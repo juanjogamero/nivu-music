@@ -254,7 +254,7 @@ export function TopBar() {
 
           macOS is excluded: its traffic lights are native chrome and no
           web overlay reaches them. */}
-      {!IS_MAC && (
+      {IS_TAURI && !IS_MAC && (
         <div
           {...{ [WINDOW_CHROME_ATTR]: "" }}
           className="pointer-events-auto fixed right-0 top-0 z-[60] flex h-9 items-center"

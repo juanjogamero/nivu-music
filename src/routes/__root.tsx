@@ -17,7 +17,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootLayout() {
-  const { user, loading } = useAuth();
+  const { user, loading, continueAsGuest } = useAuth();
 
   return (
     <>
@@ -64,11 +64,18 @@ function RootLayout() {
               <LoginForm />
             ) : (
               <div className="nivu-setup-notice" role="status">
-                Esta copia ya tiene la nueva interfaz. Para activar las cuentas
-                y la biblioteca, configura tu propio proyecto Firebase siguiendo
-                el archivo CONFIGURACION.md.
+                Las cuentas en la nube aún no están activadas en esta
+                instalación. Puedes usar NIVU Music sin cuenta: tus favoritos y
+                listas se guardan en este dispositivo.
               </div>
             )}
+            <button
+              type="button"
+              onClick={continueAsGuest}
+              className="nivu-guest-button"
+            >
+              Continuar sin cuenta
+            </button>
           </section>
         </main>
       )}

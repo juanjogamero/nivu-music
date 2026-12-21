@@ -19,6 +19,7 @@ import {
 } from "@/firebase/library";
 import { invoke } from "@/lib/platform";
 import { db } from "@/firebase/config";
+import { isGuestUid } from "@/lib/guest";
 import {
   hydrateLibraryFromFirestore,
   readLocalLibrary,
@@ -53,6 +54,14 @@ function useLibraryState() {
 
     const loadLibrary = async () => {
       try {
+        if (isGuestUid(user.uid)) {
+          // Invitado: solo biblioteca local, sin Firestore.
+          const localLibrary = await readLocalLibrary();
+          if (stopped) return;
+          libraryRef.current = localLibrary;
+          setLibrary(localLibrary);
+          return;
+        }
         const nextLibrary = await hydrateLibraryFromFirestore(db, user.uid);
         if (stopped) return;
         libraryRef.current = nextLibrary;

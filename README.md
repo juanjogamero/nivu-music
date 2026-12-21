@@ -11,9 +11,14 @@ Reproductor de música para escritorio basado en [YTubic / ARMORY](https://githu
 - Iniciar sesión y sincronizar biblioteca en **tu propio proyecto Firebase**, una vez configurado.
 - Ejecutarse como aplicación de escritorio en Windows, macOS y Linux, con las limitaciones de las compilaciones de origen.
 
-**Estado real:** el rediseño y el frontend se han compilado y comprobado con TypeScript. No hay un proyecto Firebase propio configurado, ni se ha probado la reproducción con credenciales reales. Las versiones móviles para iPhone y Android **todavía no funcionan**: el motor original usa `yt-dlp` y un proceso local que no se puede trasladar sin más al móvil. La versión web de Vite tampoco sustituye a la aplicación instalada: el navegador bloquea las llamadas a InnerTube y no dispone del motor de audio local.
+**Estado real:** hay dos versiones del mismo proyecto.
 
-## Primeros pasos
+- **Escritorio (Tauri):** motor original con `yt-dlp`. Sin cambios funcionales.
+- **Web / PWA (iPhone, Android y cualquier navegador):** catálogo a través de un proxy propio (`worker/`) y reproducción con el **reproductor oficial incrustado de YouTube**. Se instala desde el navegador («Añadir a pantalla de inicio»). Límites: el reproductor debe estar visible, puede mostrar anuncios, el sonido con la pantalla bloqueada depende del sistema (iOS es el más restrictivo) y no hay modo DJ, ecualizador ni crossfade.
+
+Comprobado: compilación, `tsc`, `eslint`, 233 pruebas y una prueba de navegador del motor web con un reproductor simulado (cola, siguiente, fin de canción, error de vídeo, diseño móvil y escritorio). **No comprobado todavía:** reproducción real contra YouTube y catálogo real a través del proxy (el entorno de desarrollo no tenía acceso a YouTube), Firebase, y dispositivos físicos iPhone/Android. Sin Firebase configurado, la web funciona en modo invitado con la biblioteca guardada en el dispositivo.
+
+## Primeros pasos (escritorio)
 
 1. Crea un proyecto Firebase de tu propiedad y copia `.env.example` a `.env.local` con su configuración web.
 2. Activa el inicio de sesión por correo y contraseña, crea Firestore y publica `firestore.rules` en ese proyecto.
@@ -40,3 +45,10 @@ No se incluyen contraseñas ni acceso al proyecto Firebase del autor original. L
 ## Verificaciones
 
 `vite build`, `tsc --noEmit` y `eslint .` comprobaron la interfaz y 233 pruebas de Vitest pasaron. No hay compilaciones de Rust, macOS, iOS o Android realizadas en este entorno; la reproducción y el acceso a Firebase todavía requieren una prueba real.
+
+## Versión web: puesta en marcha
+
+1. Publica el proxy: [worker/README.md](worker/README.md).
+2. Copia la URL del proxy en `VITE_CATALOG_PROXY_URL` (`.env.local`) y compila con `pnpm exec vite build`.
+3. Sube `dist/` a Cloudflare Pages (o cualquier hosting estático en la raíz de un dominio con HTTPS).
+4. Abre la URL en el móvil → «Añadir a pantalla de inicio».

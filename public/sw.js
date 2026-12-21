@@ -1,5 +1,5 @@
-/* global self, caches, fetch */
-const CACHE_NAME = "nivu-v1";
+/* global self, caches, fetch, URL */
+const CACHE_NAME = "nivu-v2";
 const STATIC_ASSETS = [
   "/",
   "/nivu-logo.svg",
@@ -28,16 +28,19 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Solo cachear assets estáticos, no llamadas a la API
-  if (
-    event.request.url.includes("/invoke/") ||
-    event.request.url.includes("/stream/")
-  ) {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  // Nunca interceptar el catálogo, YouTube ni otros orígenes.
+  if (url.origin !== self.location.origin) return;
+  // Páginas: red primero, para que cada despliegue nuevo se vea al instante;
+  // la copia guardada solo sirve cuando no hay conexión.
+  if (req.mode === "navigate") {
+    event.respondWith(fetch(req).catch(() => caches.match("/")));
     return;
   }
-  event.respondWith(
-    caches
-      .match(event.request)
-      .then((cached) => cached ?? fetch(event.request)),
-  );
+  // Iconos: caché primero.
+  if (STATIC_ASSETS.includes(url.pathname)) {
+    event.respondWith(caches.match(req).then((hit) => hit ?? fetch(req)));
+  }
 });

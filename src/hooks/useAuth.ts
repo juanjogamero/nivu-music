@@ -7,19 +7,30 @@ import {
   onAuthChange,
   register as firebaseRegister,
 } from "@/firebase/auth";
+import {
+  GUEST_USER,
+  isGuestEnabled,
+  onGuestChange,
+  setGuestEnabled,
+} from "@/lib/guest";
 
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(getCurrentUser);
+  const resolve = (firebaseUser: User | null): User | null =>
+    firebaseUser ?? (isGuestEnabled() ? GUEST_USER : null);
+  const [user, setUser] = useState<User | null>(() => resolve(getCurrentUser()));
   const [loading, setLoading] = useState(true);
 
-  useEffect(
-    () =>
-      onAuthChange((currentUser) => {
-        setUser(currentUser);
-        setLoading(false);
-      }),
-    [],
-  );
+  useEffect(() => {
+    const stopAuth = onAuthChange((currentUser) => {
+      setUser(resolve(currentUser));
+      setLoading(false);
+    });
+    const stopGuest = onGuestChange(() => setUser(resolve(getCurrentUser())));
+    return () => {
+      stopAuth();
+      stopGuest();
+    };
+  }, []);
 
   const login = useCallback(
     (email: string, password: string) => firebaseLogin(email, password),
@@ -30,7 +41,11 @@ export function useAuth() {
       firebaseRegister(name, email, password),
     [],
   );
-  const logout = useCallback(() => firebaseLogout(), []);
+  const logout = useCallback(async () => {
+    setGuestEnabled(false);
+    await firebaseLogout();
+  }, []);
+  const continueAsGuest = useCallback(() => setGuestEnabled(true), []);
 
-  return { user, loading, login, register, logout };
+  return { user, loading, login, register, logout, continueAsGuest };
 }

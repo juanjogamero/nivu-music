@@ -1,7 +1,11 @@
 export const isTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI__" in window;
 
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:1420";
+export const IS_WEB = !isTauri();
+
+/** URL del proxy de catálogo (Cloudflare Worker) usado solo en la versión web. */
+export const CATALOG_PROXY_URL: string =
+  (import.meta.env.VITE_CATALOG_PROXY_URL as string | undefined) ?? "";
 
 export async function invoke<T>(
   command: string,
@@ -11,13 +15,8 @@ export async function invoke<T>(
     const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
     return tauriInvoke<T>(command, args);
   }
-  const res = await fetch(`${API_URL}/invoke/${command}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(args ?? {}),
-  });
-  if (!res.ok) throw new Error(`API error: ${res.status}`);
-  return res.json();
+  const { webInvoke } = await import("@/lib/web-backend");
+  return webInvoke<T>(command, args ?? {});
 }
 
 /**
@@ -42,4 +41,4 @@ export const IS_LINUX =
  * "Beta" chips in the sidebar and About dialog so users on those
  * platforms know reports are welcome (⋯ menu → Report an issue).
  */
-export const IS_BETA_PLATFORM = IS_MAC || IS_LINUX;
+export const IS_BETA_PLATFORM = isTauri() && (IS_MAC || IS_LINUX);

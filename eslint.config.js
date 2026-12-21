@@ -10,6 +10,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 export default tseslint.config(
   {
     ignores: [
+      "worker/**",
       "dist",
       "src-tauri/target",
       "src/routeTree.gen.ts",

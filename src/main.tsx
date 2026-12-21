@@ -6,7 +6,12 @@ import "./design/corporate.css";
 // Applies the Interface font setting to <html> in both windows.
 import "./lib/interface-font";
 
-if ("serviceWorker" in navigator) {
+// Solo en la web publicada: ni en desarrollo ni dentro de la app de escritorio.
+if (
+  import.meta.env.PROD &&
+  !("__TAURI__" in window) &&
+  "serviceWorker" in navigator
+) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
       console.error("Service worker registration failed:", error);

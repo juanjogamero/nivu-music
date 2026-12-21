@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { invoke, isTauri } from "@/lib/platform";
+import { isGuestUid } from "@/lib/guest";
 
 type UnlistenFn = () => void;
 import { useAuth } from "@/hooks/useAuth";
@@ -23,7 +24,7 @@ export function listenSyncProgress(
 
 export async function syncLibraryNow(): Promise<void> {
   const uid = getCurrentUser()?.uid;
-  if (!uid) throw new Error("Inicia sesión para sincronizar la biblioteca.");
+  if (!uid || isGuestUid(uid)) throw new Error("Inicia sesión para sincronizar la biblioteca.");
   await syncLibraryToFirestore(db, uid, true);
 }
 
@@ -31,7 +32,7 @@ export function useLibrarySync(): void {
   const { user } = useAuth();
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isGuestUid(user.uid)) return;
 
     let stopped = false;
 

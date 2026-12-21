@@ -300,3 +300,62 @@
     margin-bottom: 60px;
   }
 }
+
+/* ── Versión web: reproductor oficial de YouTube ─────────────────────────
+   YouTube exige que el reproductor incrustado sea visible (mín. 200 × 200 px),
+   por eso va anclado sobre la barra del reproductor en lugar de ocultarse. */
+.nivu-yt-panel {
+  --nivu-bars: 8.25rem;
+  position: fixed;
+  z-index: 50;
+  right: 0.75rem;
+  bottom: calc(var(--nivu-bars) + 0.75rem + env(safe-area-inset-bottom, 0px));
+  width: min(356px, calc(100vw - 1.5rem));
+  height: 200px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--sidebar-border);
+  background: #000;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+.nivu-yt-panel iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* Sin canción: el reproductor existe pero fuera de pantalla. */
+.nivu-yt-panel[data-active="false"] {
+  left: -10000px;
+  right: auto;
+  bottom: auto;
+  top: 0;
+}
+@media (max-width: 767px) {
+  .nivu-yt-panel {
+    --nivu-bars: 9.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
+}
+/* Deja espacio al final de las listas para que el vídeo no tape contenido. */
+[data-web="true"][data-has-track="true"] .app-scroll-content {
+  padding-bottom: 15rem;
+}
+
+.nivu-guest-button {
+  margin-top: 16px;
+  min-height: 48px;
+  width: 100%;
+  border-radius: 11px;
+  border: 1px solid rgb(236 222 190 / 0.35);
+  background: transparent;
+  color: #ecdebe;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nivu-guest-button:hover {
+  background: rgb(236 222 190 / 0.08);
+}
