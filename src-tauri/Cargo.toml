@@ -1,0 +1,109 @@
+[package]
+name = "nivu-music"
+version = "0.6.0"
+description = "NIVU Music — reproductor de escritorio basado en YTubic"
+authors = ["NIVU Music contributors"]
+license = "GPL-3.0-only"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "armory_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "NIVU-Music"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Keep the plugin's cookie feature disabled so InnerTube requests stay
+# anonymous and do not inherit a browser session.
+tauri-plugin-http = { version = "2", default-features = false, features = [
+    "unsafe-headers",
+    "rustls-tls",
+    "http2",
+    "charset",
+    "macos-system-configuration",
+] }
+tauri-plugin-store = "2"
+tauri-plugin-shell = "2"
+reqwest = { version = "0.12", default-features = false, features = ["native-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "io-util", "process", "sync", "net"] }
+axum = "0.7"
+tower-http = { version = "0.6", features = ["cors", "fs"] }
+tower = "0.5"
+tauri-plugin-process = "2.3.1"
+tauri-plugin-autostart = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+# Native media controls: SMTC on Windows, MPRIS on Linux, and Now Playing on
+# macOS. We create the Windows SMTC from the host process so the tile resolves
+# to YTubic's identity instead of the msedgewebview2.exe child. See media.rs.
+souvlaki = "0.7"
+# Discord Rich Presence: talks to the local Discord client over its IPC
+# socket / named pipe (no native deps beyond that). Off by default; opt-in
+# from Settings. See src/discord.rs. Set YTUBIC_DISCORD_APP_ID at build time
+# (or edit APP_ID) to the Application ID of a Discord app named "YTubic".
+discord-rich-presence = "0.2"
+# MD5 for Last.fm request signing (api_sig = md5 of sorted params + secret).
+# Tiny, single-purpose crate. See src/lastfm.rs.
+md5 = "0.7"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    # SetCurrentProcessExplicitAppUserModelID — pins our AppUserModelID onto the
+    # process so the SMTC media tile resolves (via the installer's matching Start
+    # Menu shortcut) to "YTubic" instead of "Unknown app". See src/appid.rs.
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# The taskbar thumbnail toolbar (shuffle / prev / play-pause / next / repeat /
+# like under the taskbar preview) is COM: ITaskbarList3 plus a window subclass
+# for the button clicks. windows-sys has no safe COM wrappers, and the
+# `windows` crate is already in the tree via tauri/wry, so we only add features
+# to a crate that is compiled anyway. See src/thumbbar.rs.
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_HiDpi",
+    "Win32_Graphics_Gdi",
+] }
+# The toolbar takes HICONs, so its glyphs are rasterized at runtime from the
+# same lucide paths the player bar renders — that way the taskbar row looks
+# like a small copy of the in-app player instead of a hand-drawn approximation.
+# default-features off drops text/font handling (fontdb, system-fonts, raster
+# image formats); these icons are pure paths. See src/thumbbar.rs.
+resvg = { version = "0.48.1", default-features = false }
+# PermissionRequested handler on the main webview (src/webview_permissions.rs).
+# Same version tauri/wry already compile.
+webview2-com = "0.38"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Reach the underlying WebKitGTK WebView for Linux-only settings that wry
+# does not expose. Keep this pinned to the version already used by wry so
+# `PlatformWebview::inner()` returns the same type.
+webkit2gtk = "=2.0.2"
+
+[dev-dependencies]
+# ServiceExt::oneshot for the stream-server routing test.
+tower = { version = "0.5", features = ["util"] }

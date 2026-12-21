@@ -1,0 +1,111 @@
+import { QueryClient } from "@tanstack/react-query";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import { createStore, del, get, set } from "idb-keyval";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 min — InnerTube responses rarely change
+      gcTime: 1000 * 60 * 60 * 24, // 24h in cache so hydration from disk has something to return
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+// DevTools escape hatch: console `import()` of this module gets a SEPARATE
+// vite module instance (HMR `?t=` stamps), so the only way to poke the live
+// cache from the console is through a window global.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  (window as unknown as Record<string, unknown>).__qc = queryClient;
+}
+
+const idbStore =
+  typeof window !== "undefined"
+    ? createStore("ytubic-cache", "query-cache")
+    : undefined;
+
+const idbStorage = {
+  getItem: (key: string) =>
+    idbStore
+      ? get<string>(key, idbStore).then((value) => value ?? null)
+      : Promise.resolve(null),
+  setItem: (key: string, value: string) =>
+    idbStore ? set(key, value, idbStore) : Promise.resolve(),
+  removeItem: (key: string) =>
+    idbStore ? del(key, idbStore) : Promise.resolve(),
+};
+
+/**
+ * Persist the query cache to IndexedDB. On next launch the
+ * `PersistQueryClientProvider` rehydrates queries from disk and shows
+ * cached data instantly while a background refetch happens per
+ * staleTime. Keys we don't want on disk (e.g. search by query) get
+ * filtered out via `dehydrateOptions`.
+ */
+export const persister = createAsyncStoragePersister({
+  storage: idbStorage,
+  key: "ytubic-query-cache",
+  throttleTime: 5000,
+});
+
+// Reclaim the old WebKitGTK localStorage quota after moving this cache.
+if (typeof window !== "undefined") {
+  try {
+    window.localStorage.removeItem("ytubic-query-cache");
+  } catch {
+    // Best-effort migration; persistence remains usable through IndexedDB.
+  }
+}
+
+export const PERSIST_MAX_AGE = 1000 * 60 * 60 * 24 * 7; // 7 days
+
+/** Which query keys are worth persisting across launches. */
+export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
+  const head = queryKey[0];
+  return (
+    head === "home" ||
+    head === "artist" ||
+    head === "album" ||
+    // The playlist route keys its data as "playlist-pages" (not "playlist"),
+    // so the old entry never matched and playlists were never persisted.
+    head === "playlist-pages" ||
+    // Lyrics are immutable per (title, artist, album, duration) tuple
+    // and the LRCLIB / YTM round-trip is the slowest part of
+    // a track switch. Persisting collapses repeat plays of the same
+    // track across sessions to a free disk-cache hit. The
+    // `staleTime: ONE_HOUR` in `useLyricsSources` still triggers a
+    // background revalidate so newly-added LRCLIB entries surface
+    // within an hour of the next play.
+    head === "lyrics"
+  );
+}
+
+export function removeLegacyYouTubeLibraryQueries(): void {
+  queryClient.removeQueries({
+    predicate: (query) =>
+      query.queryKey[0] === "liked-songs" ||
+      query.queryKey[0] === "library-tracks",
+  });
+}
+
+/**
+ * Hard ceiling per persisted query. Beyond this size the cost of
+ * serializing + writing to disk on every mutation outweighs the
+ * cold-start win.
+ */
+const MAX_PERSIST_BYTES_PER_QUERY = 500 * 1024;
+
+/**
+ * Cheap-but-meaningful size estimate for a query's `data`. We don't
+ * reach for `JSON.stringify` here since the persister itself will
+ * stringify on dehydrate; `JSON.stringify` is what gets called
+ * downstream so its byte count is the only one that matters.
+ */
+export function fitsInPersistBudget(data: unknown): boolean {
+  try {
+    return JSON.stringify(data).length <= MAX_PERSIST_BYTES_PER_QUERY;
+  } catch {
+    return false;
+  }
+}

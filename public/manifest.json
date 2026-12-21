@@ -1,0 +1,25 @@
+{
+  "name": "NIVU Music",
+  "short_name": "NIVU",
+  "description": "Tu reproductor de música premium",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#142125",
+  "background_color": "#10191d",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    {
+      "src": "/nivu-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/nivu-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

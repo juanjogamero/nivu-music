@@ -1,0 +1,302 @@
+/* NIVU Music visual system. Kept apart from the upstream style sheet so
+   upstream playback, routing, and account logic remain easy to review. */
+:root,
+.dark {
+  --brand: #c5af82;
+  --brand-rgb: 197, 175, 130;
+  --brand-foreground: #111d20;
+  --background: #10191d;
+  --foreground: #f2f1e9;
+  --card: #1b262a;
+  --card-foreground: #f2f1e9;
+  --popover: #233035;
+  --popover-foreground: #f2f1e9;
+  --primary: #c5af82;
+  --primary-foreground: #111d20;
+  --secondary: #2b3a3f;
+  --secondary-foreground: #ebede7;
+  --muted: #253237;
+  --muted-foreground: #a4b1b1;
+  --accent: #35433e;
+  --accent-foreground: #f3eddf;
+  --border: rgba(209, 216, 205, 0.14);
+  --input: rgba(209, 216, 205, 0.17);
+  --ring: #c5af82;
+  --sidebar: #142125;
+  --sidebar-foreground: #d7ddda;
+  --sidebar-primary: #c5af82;
+  --sidebar-primary-foreground: #111d20;
+  --sidebar-accent: rgba(197, 175, 130, 0.14);
+  --sidebar-accent-foreground: #e0c995;
+  --sidebar-border: rgba(209, 216, 205, 0.13);
+  --sidebar-ring: #c5af82;
+  --surface: rgba(22, 33, 37, 0.98);
+  --surface-hover: rgba(38, 53, 56, 0.98);
+  --surface-active: rgba(49, 62, 63, 0.98);
+  --hairline: rgba(209, 216, 205, 0.15);
+  --titlebar-hover: rgba(255, 255, 255, 0.07);
+  --slider-track: rgba(197, 175, 130, 0.24);
+  --slider-thumb: #d1bc8e;
+  --slider-thumb-glow: 0 0 0 3px rgba(197, 175, 130, 0.15);
+  --slider-thumb-glow-strong: 0 0 0 4px rgba(197, 175, 130, 0.24);
+  --acc1: #c5af82;
+  --acc1rgb: 197, 175, 130;
+  --acc2: #e0c995;
+  --acc3: #efe0bb;
+  --acc4: #9c8058;
+  --acc5: #d4bb8e;
+  --t1: #f5f4ed;
+  --t2: #e4e6df;
+  --t3: #c6cfca;
+  --t4: #abb9b5;
+  --t5: #96a9a7;
+  --t6: #899a99;
+  --t7: #748684;
+  --t8: #647574;
+  --t9: #556765;
+  --t10: #465856;
+  --tph: #94a5a1;
+  --win: #10191d;
+  --surf1: #152126;
+  --surf2: #1c292e;
+  --surf3: #182529;
+  --surf4: #26363b;
+  --surf5: #2d3f43;
+  --surf6: #34474a;
+  --surf7: #40545a;
+  --desk1: #15282a;
+  --desk2: #111c21;
+  --desk3: #0c1519;
+  --sidepanel: #152126;
+  --glass1: rgba(21, 33, 38, 0.98);
+  --glass2: rgba(28, 41, 46, 0.98);
+  --glass3: rgba(27, 38, 42, 0.97);
+  --glass4: rgba(33, 46, 49, 0.98);
+  --glass5: rgba(27, 40, 43, 0.98);
+  --glass6: rgba(22, 35, 38, 0.99);
+  --g6a: rgba(10, 21, 25, 0.48);
+  --g6b: rgba(10, 21, 25, 0.62);
+  --g9a: rgba(13, 26, 29, 0.45);
+  --g9b: rgba(13, 26, 29, 0.28);
+  --g9c: rgba(13, 26, 29, 0.89);
+  --g9d: rgba(13, 26, 29, 0.66);
+  --fs-title: #f5f4ed;
+  --fs-sub: #d8c49c;
+  --fs-label: #b7c5be;
+  --fs-txt: #e4e6df;
+  --fs-txt2: #c6cfca;
+  --fs-txt3: #abb9b5;
+  --fs-time: #96a9a7;
+  --fs-seg: #899a99;
+}
+
+/* A more deliberate hierarchy: calm surfaces, visible navigation, restrained
+   highlights. These selectors only affect the shared shell and its sidebar. */
+.corporate-shell {
+  background: #10191d;
+  font-feature-settings: "ss01" on;
+}
+.corporate-shell > header {
+  background: #111d21;
+  border-bottom: 1px solid rgba(215, 226, 218, 0.12);
+}
+.corporate-shell [data-slot="sidebar-inner"] {
+  background: #142125;
+  border-color: rgba(215, 226, 218, 0.12);
+  box-shadow: none;
+}
+.corporate-shell [data-slot="sidebar-header"] {
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid rgba(215, 226, 218, 0.12);
+}
+.corporate-shell [data-slot="sidebar-group-label"] {
+  color: #849a97;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.corporate-shell [data-slot="sidebar-menu-button"] {
+  min-height: 39px;
+  border-radius: 8px;
+  font-weight: 560;
+}
+.corporate-shell [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: rgba(197, 175, 130, 0.13);
+  color: #e7d4a9;
+  box-shadow: inset 2px 0 #c5af82;
+}
+.corporate-shell [data-slot="sidebar-footer"] {
+  border-top: 1px solid rgba(215, 226, 218, 0.12);
+}
+.corporate-shell aside.fixed.right-2 {
+  background: #18262a;
+  border: 1px solid rgba(215, 226, 218, 0.15);
+  box-shadow: 0 12px 35px rgba(2, 9, 12, 0.19);
+}
+.corporate-shell h1,
+.corporate-shell h2,
+.corporate-shell [data-sidebar-label] {
+  letter-spacing: -0.025em;
+}
+.corporate-shell button:focus-visible,
+.corporate-shell a:focus-visible {
+  outline: 2px solid #d6bd8b;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .corporate-shell *,
+  .corporate-shell *::before,
+  .corporate-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.nivu-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 0.75fr);
+  min-height: 100dvh;
+  background: #10191d;
+}
+.nivu-login-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(35px, 5vw, 75px);
+  background:
+    radial-gradient(
+      circle at 85% 20%,
+      rgba(197, 175, 130, 0.13),
+      transparent 40%
+    ),
+    linear-gradient(140deg, #1d3335, #142125 52%, #0f1b1e);
+  border-right: 1px solid rgba(215, 226, 218, 0.12);
+}
+.nivu-wordmark,
+.nivu-mobile-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #f5f4ed;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: 0.015em;
+}
+.nivu-wordmark img,
+.nivu-mobile-wordmark img {
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
+}
+.nivu-wordmark span {
+  font-size: 10px;
+  color: #c5af82;
+  letter-spacing: 0.22em;
+  margin-left: 2px;
+}
+.nivu-eyebrow {
+  display: block;
+  color: #c5af82;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.19em;
+}
+.nivu-intro-copy h1 {
+  font-size: clamp(42px, 5vw, 80px);
+  font-weight: 730;
+  line-height: 1.13;
+  letter-spacing: -0.055em;
+  color: #f5f4ed;
+  margin: 19px 0 23px;
+}
+.nivu-intro-copy h1 em {
+  font-style: normal;
+  color: #d4be91;
+}
+.nivu-intro-copy p {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #b1c2bd;
+  max-width: 530px;
+}
+.nivu-login-intro small {
+  font-size: 11px;
+  color: #9badab;
+}
+.nivu-login-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: min(100%, 520px);
+  padding: 45px clamp(35px, 5vw, 75px);
+  margin: auto;
+}
+.nivu-login-form h2 {
+  color: #f5f4ed;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 740;
+  letter-spacing: -0.045em;
+  margin: 12px 0 4px;
+}
+.nivu-login-form > p {
+  font-size: 14px;
+  color: #a6b8b2;
+  margin-bottom: 32px;
+}
+.nivu-login-form form {
+  width: 100%;
+}
+.nivu-login-form input {
+  height: 46px;
+  border-radius: 9px;
+  background: #1a292d;
+  border-color: #435654;
+  color: #f5f4ed;
+}
+.nivu-login-form input:focus {
+  outline: 2px solid #c5af82;
+  outline-offset: 1px;
+}
+.nivu-login-form form button[type="submit"] {
+  width: 100%;
+  height: 46px;
+  border-radius: 9px;
+  color: #111d20;
+  font-weight: 700;
+  margin-top: 8px;
+}
+.nivu-login-form label {
+  color: #c6d1cc;
+}
+.nivu-setup-notice {
+  border-radius: 11px;
+  padding: 20px;
+  background: #25342f;
+  border: 1px solid #72644a;
+  color: #ecdebe;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.nivu-mobile-wordmark {
+  display: none;
+}
+@media (max-width: 850px) {
+  .nivu-login {
+    display: block;
+  }
+  .nivu-login-intro {
+    display: none;
+  }
+  .nivu-login-form {
+    min-height: 100dvh;
+    max-width: 460px;
+    padding: 35px 25px;
+  }
+  .nivu-mobile-wordmark {
+    display: flex;
+    margin-bottom: 60px;
+  }
+}

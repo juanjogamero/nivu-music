@@ -1,0 +1,787 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
+import { createPortal } from "react-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { invoke, isTauri } from "@/lib/platform";
+// Filled Tabler glyphs for anything sitting on a settings tile or a
+// stat card; plain ones for the controls (sorting, chevrons, spinners),
+// which read as affordances rather than marks.
+import {
+  IconChevronDown,
+  IconClockFilled,
+  IconDatabaseFilled,
+  IconDiscFilled,
+  IconChartPieFilled,
+  IconFolderFilled,
+  IconFolderOpen,
+  IconLibraryFilled,
+  IconLoader2,
+  IconPhotoFilled,
+  IconSortDescending,
+  IconTrashFilled,
+} from "@tabler/icons-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SegmentedControl } from "@/components/ui/segmented";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Group, SettingRow, TabPane } from "@/components/settings/primitives";
+import { PERIOD_MS as AUTO_CLEAN_PERIOD_MS } from "@/lib/cache-cleanup";
+import { formatBytes, formatDateTime, formatRelative } from "@/lib/format";
+import { useLibrary } from "@/hooks/useLibrary";
+import {
+  savedPlaylistSongToShelfItem,
+  savedSongToShelfItem,
+} from "@/lib/saved-song";
+import {
+  useSettingsStore,
+  type CacheAutoCleanPeriod,
+} from "@/lib/store/settings";
+import type { ShelfItem } from "@/lib/innertube/types";
+import { ArtworkOutline } from "@/components/shared/artwork-outline";
+import { cn } from "@/lib/utils";
+
+export function StorageTab() {
+  return (
+    <>
+      {/* Stat cards sit above the divided settings list — their own
+          padding is the only separation, no divider. The top half of it
+          matches the first row's on every other tab, so all four tabs
+          start the same distance under the header. */}
+      <StorageStats />
+      <TabPane>
+        <CacheFolderGroup />
+        <Group>
+          <AutoCleanRow />
+        </Group>
+        <CoverCacheGroup />
+        <CacheGroup />
+      </TabPane>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Stats                                                               */
+/* ------------------------------------------------------------------ */
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-w075 bg-w028 p-4">
+      <div className="flex items-center gap-1.5 text-xs text-t6">
+        <Icon className="size-3.5 text-t2" />
+        {label}
+      </div>
+      <span className="text-2xl font-bold leading-none tracking-tight tabular-nums text-t1">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Headline numbers for the tab. Subscribes to the same query keys the
+ * groups below use, so react-query dedupes the actual Tauri calls.
+ */
+function StorageStats() {
+  const cache = useQuery({
+    queryKey: ["cache-list"],
+    queryFn: () => invoke<CacheEntry[]>("list_cache"),
+  });
+  const covers = useQuery({
+    queryKey: ["cover-cache-stats"],
+    queryFn: () =>
+      invoke<{ count: number; bytes: number }>("cover_cache_stats"),
+    staleTime: 30_000,
+  });
+
+  const trackBytes = (cache.data ?? []).reduce((a, e) => a + e.size, 0);
+
+  return (
+    // pb gives the stat cards breathing room above the divider the
+    // TabPane draws between it and the first settings row.
+    <div className="grid grid-cols-3 gap-3 py-4">
+      <StatCard
+        icon={IconDiscFilled}
+        label="Canciones en caché"
+        value={cache.data ? String(cache.data.length) : "…"}
+      />
+      <StatCard
+        icon={IconChartPieFilled}
+        label="Espacio de las canciones"
+        value={cache.data ? formatBytes(trackBytes) : "…"}
+      />
+      <StatCard
+        icon={IconPhotoFilled}
+        label="Espacio de las portadas"
+        value={covers.data ? formatBytes(covers.data.bytes) : "…"}
+      />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Cache folder                                                        */
+/* ------------------------------------------------------------------ */
+
+type CacheDirInfo = {
+  path: string;
+  defaultPath: string;
+  isCustom: boolean;
+  needsRestart: boolean;
+};
+
+function CacheFolderGroup() {
+  const qc = useQueryClient();
+  const info = useQuery({
+    queryKey: ["cache-dir"],
+    queryFn: () => invoke<CacheDirInfo>("get_cache_dir"),
+    staleTime: 30_000,
+  });
+
+  const apply = async (path: string | null) => {
+    try {
+      await invoke("set_cache_dir", { path });
+      await qc.invalidateQueries({ queryKey: ["cache-dir"] });
+      toast.success("Carpeta de caché actualizada", {
+        description:
+          "Los archivos existentes se quedan donde están; las nuevas descargas usarán la carpeta tras reiniciar.",
+        action: {
+          label: "Reiniciar ahora",
+          onClick: () => {
+            if (isTauri()) {
+              void import("@tauri-apps/plugin-process").then(({ relaunch }) =>
+                relaunch(),
+              );
+            }
+          },
+        },
+      });
+    } catch (e) {
+      toast.error(String(e));
+    }
+  };
+
+  const change = async () => {
+    const dir = await invoke<string | null>("pick_cache_folder").catch(
+      () => null,
+    );
+    if (!dir) return;
+    await apply(dir);
+  };
+
+  return (
+    <Group>
+      <SettingRow
+        icon={IconFolderFilled}
+        title="Carpeta de caché"
+        description={
+          info.data ? (
+            <span className="break-all">
+              {info.data.path}
+              {info.data.needsRestart ? (
+                <span className="text-amber-600 dark:text-amber-400">
+                  {" "}
+                  · es necesario reiniciar
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            "…"
+          )
+        }
+        control={
+          <div className="flex shrink-0 items-center gap-2">
+            {info.data?.isCustom ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void apply(null)}
+              >
+                Restablecer
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => void change()}>
+              <IconFolderOpen />
+              Cambiar
+            </Button>
+          </div>
+        }
+      />
+    </Group>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Track cache                                                         */
+/* ------------------------------------------------------------------ */
+
+type CacheEntry = {
+  videoId: string;
+  size: number;
+  modifiedSecs: number;
+  // Written to a sidecar when the track was cached (see saveTrackMeta).
+  // Present for tracks cached since that landed; absent for older files,
+  // which fall back to Firestore metadata and then the raw videoId.
+  title?: string;
+  artist?: string;
+};
+
+type FilterMode = "all" | "library" | "other";
+type SortMode = "newest" | "oldest" | "largest";
+
+const SORT_LABELS: Record<SortMode, string> = {
+  newest: "Más recientes",
+  oldest: "Más antiguas",
+  largest: "Más grandes",
+};
+
+const AUTO_CLEAN_OPTIONS: { value: CacheAutoCleanPeriod; label: string }[] = [
+  { value: "off", label: "Desactivado" },
+  { value: "daily", label: "Cada día" },
+  { value: "weekly", label: "Cada semana" },
+  { value: "monthly", label: "Cada mes" },
+];
+
+function AutoCleanRow() {
+  const period = useSettingsStore((s) => s.cacheAutoClean);
+  const setPeriod = useSettingsStore((s) => s.setCacheAutoClean);
+  const lastCleanAt = useSettingsStore((s) => s.lastCacheCleanAt);
+
+  // Mirror the sweep's own scheduling (cache-cleanup.ts): the next run
+  // is due one period after the last completed sweep. Before the first
+  // sweep (lastCleanAt === 0) or once that moment has already passed, the
+  // 30-min background tick fires it on its next check rather than at a
+  // fixed clock time, so we say "due" instead of showing a stale date.
+  const description = (() => {
+    if (period === "off") return undefined;
+    const nextAt = lastCleanAt + AUTO_CLEAN_PERIOD_MS[period];
+    if (!lastCleanAt || nextAt <= Date.now())
+      return "La limpieza está pendiente y se realizará en la próxima comprobación.";
+    return `Próxima limpieza: ${formatDateTime(nextAt)}`;
+  })();
+
+  return (
+    <SettingRow
+      icon={IconClockFilled}
+      title="Borrar automáticamente canciones fuera de la biblioteca"
+      description={description}
+      control={
+        <SegmentedControl
+          value={period}
+          onChange={setPeriod}
+          options={AUTO_CLEAN_OPTIONS}
+        />
+      }
+    />
+  );
+}
+
+function CacheGroup() {
+  const qc = useQueryClient();
+  const {
+    songs,
+    playlists,
+    loading: libraryLoading,
+    error: libraryError,
+  } = useLibrary();
+  const [filter, setFilter] = useState<FilterMode>("all");
+  const [sort, setSort] = useState<SortMode>("newest");
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  // Same architecture as the playlist page header: while "pinned" the
+  // toolbar lives OUTSIDE the scroller (portaled into a slot above
+  // it), so the rows below are clipped by the scroller's own overflow
+  // — frame-perfect at any scroll speed, unlike JS-driven clip-path
+  // which lags composited scrolling by a frame. The toolbar itself is
+  // fully transparent and sits directly on the popup's glass, so
+  // there's no background to mismatch.
+  //
+  // The swap is jump-free by construction: the toolbar's height leaves
+  // the scroll content at the same moment the same height is inserted
+  // above the scroller, so every visible row keeps its on-screen
+  // position and scrollTop / maxScroll stay valid.
+  const [pinned, setPinned] = useState(false);
+  const [slotEl, setSlotEl] = useState<HTMLElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const scroller = wrap?.closest<HTMLElement>(".app-scroll");
+    if (!wrap || !scroller) return;
+    setSlotEl(
+      scroller.parentElement?.querySelector<HTMLElement>(
+        "[data-settings-pinned-slot]",
+      ) ?? null,
+    );
+    let raf = 0;
+    const tick = () => {
+      raf = 0;
+      const wrapTop = wrap.getBoundingClientRect().top;
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      // 1px hysteresis so fractional touchpad scroll positions at the
+      // exact boundary don't flip the state every frame.
+      setPinned((prev) =>
+        prev ? wrapTop <= scrollerTop + 1 : wrapTop <= scrollerTop,
+      );
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    tick();
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  const cache = useQuery({
+    queryKey: ["cache-list"],
+    queryFn: () => invoke<CacheEntry[]>("list_cache"),
+    // Disk state changes outside React's knowledge while streams download —
+    // re-fetch every 5s so the list reflects new cache entries.
+    refetchInterval: 5_000,
+  });
+
+  const libraryMeta = useMemo(() => {
+    const m = new Map<string, ShelfItem>();
+    for (const song of songs) {
+      const track = savedSongToShelfItem(song);
+      m.set(song.videoId, track);
+    }
+    for (const playlist of playlists) {
+      for (const song of playlist.songs) {
+        if (!m.has(song.id)) m.set(song.id, savedPlaylistSongToShelfItem(song));
+      }
+    }
+    return m;
+  }, [songs, playlists]);
+
+  const libraryReady = !libraryLoading && !libraryError;
+
+  const filtered = useMemo(() => {
+    let list = cache.data ?? [];
+    if (filter !== "all" && !libraryReady) return [];
+    if (filter === "library")
+      list = list.filter((e) => libraryMeta.has(e.videoId));
+    else if (filter === "other")
+      list = list.filter((e) => !libraryMeta.has(e.videoId));
+    const sorted = [...list].sort((a, b) => {
+      if (sort === "newest") return b.modifiedSecs - a.modifiedSecs;
+      if (sort === "oldest") return a.modifiedSecs - b.modifiedSecs;
+      return b.size - a.size;
+    });
+    return sorted;
+  }, [cache.data, filter, sort, libraryMeta, libraryReady]);
+
+  const totalBytes = (cache.data ?? []).reduce((a, e) => a + e.size, 0);
+  const inLibraryCount = libraryReady
+    ? (cache.data ?? []).filter((e) => libraryMeta.has(e.videoId)).length
+    : 0;
+  const otherCount = (cache.data ?? []).length - inLibraryCount;
+
+  const deleteEntries = async (ids: string[], label: string) => {
+    try {
+      const freed = await invoke<number>("delete_cache_entries", {
+        videoIds: ids,
+      });
+      await qc.invalidateQueries({ queryKey: ["cache-list"] });
+      toast.success(`${label} — se liberaron ${formatBytes(freed)}`);
+    } catch (e) {
+      toast.error(String(e));
+    }
+  };
+
+  const deleteOne = async (id: string) => {
+    setPending((p) => new Set(p).add(id));
+    await deleteEntries([id], "Eliminada");
+    setPending((p) => {
+      const n = new Set(p);
+      n.delete(id);
+      return n;
+    });
+  };
+
+  const clearAll = async () => {
+    if (!cache.data?.length) return;
+    if (
+      !confirm(
+        `¿Eliminar las ${cache.data.length} canciones en caché (${formatBytes(
+          totalBytes,
+        )})? También se eliminarán las canciones guardadas en NIVU Music.`,
+      )
+    )
+      return;
+    setBulkBusy(true);
+    await deleteEntries([], "Caché vaciada");
+    setBulkBusy(false);
+  };
+
+  const clearOthers = async () => {
+    if (!libraryReady) return;
+    const ids = (cache.data ?? [])
+      .filter((e) => !libraryMeta.has(e.videoId))
+      .map((e) => e.videoId);
+    if (!ids.length) {
+      toast.info("No hay nada que borrar: todas las canciones en caché están guardadas en NIVU Music.");
+      return;
+    }
+    if (
+      !confirm(
+        `¿Eliminar las ${ids.length} canciones en caché que no están guardadas en NIVU Music?`,
+      )
+    )
+      return;
+    setBulkBusy(true);
+    await deleteEntries(ids, "Se eliminaron las canciones que no están guardadas en NIVU Music");
+    setBulkBusy(false);
+  };
+
+  // Rendered either in flow (at rest) or through the portal into the
+  // pinned slot — a single JSX tree so both spots share the same
+  // controls and state.
+  const headerToolbar = (
+    <div className="flex flex-col gap-4 py-4">
+      <div className="flex items-center gap-3">
+        <div className="grid size-8 shrink-0 place-items-center rounded-[9px] border border-w070 bg-w050">
+          <IconDatabaseFilled className="size-4 text-t5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <span className="text-sm font-semibold leading-none text-t2">
+            Canciones en caché
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearAll}
+            disabled={bulkBusy || !cache.data?.length}
+            className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50 dark:hover:bg-destructive/10"
+          >
+            Borrar todo
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clearOthers}
+            disabled={bulkBusy || !libraryReady || otherCount === 0}
+          >
+            {bulkBusy ? (
+              <IconLoader2 className="animate-spin" />
+            ) : (
+              <IconTrashFilled />
+            )}
+            Borrar las demás
+          </Button>
+        </div>
+      </div>
+      {/* Filter toggle + sort share the second row. */}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <SegmentedControl
+            fullWidth
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: `Todas (${cache.data?.length ?? 0})` },
+              {
+                value: "library",
+                label: libraryLoading ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    En NIVU Music
+                    <IconLoader2 className="size-3 animate-spin" />
+                  </span>
+                ) : libraryError ? (
+                  "En NIVU Music (no disponible)"
+                ) : (
+                  `En NIVU Music (${inLibraryCount})`
+                ),
+              },
+              {
+                value: "other",
+                label: libraryLoading ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    Otras
+                    <IconLoader2 className="size-3 animate-spin" />
+                  </span>
+                ) : libraryError ? (
+                  "Otras (no disponible)"
+                ) : (
+                  `Otras (${otherCount})`
+                ),
+              },
+            ]}
+          />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm">
+              <IconSortDescending />
+              {SORT_LABELS[sort]}
+              <IconChevronDown className="opacity-50" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuRadioGroup
+              value={sort}
+              onValueChange={(v) => setSort(v as SortMode)}
+            >
+              <DropdownMenuRadioItem value="newest">
+                Más recientes primero
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="oldest">
+                Más antiguas primero
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="largest">
+                Más grandes primero
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+
+  return (
+    <Group>
+      {/* Toolbar + list share one wrapper so Group's divider doesn't
+          draw a line between them. While pinned, the toolbar teleports
+          into the pane's slot above the scroller (see the effect
+          above) — rows are then clipped by the scroller's own
+          overflow, so the transparent toolbar needs no background. */}
+      {pinned && slotEl ? createPortal(headerToolbar, slotEl) : null}
+      <div ref={wrapRef}>
+        {pinned ? null : headerToolbar}
+        {libraryError ? (
+          <p className="pb-3 text-sm text-destructive" role="alert">
+            No se pudo cargar la biblioteca de NIVU Music: {libraryError.message}
+          </p>
+        ) : null}
+        <div className="flex flex-col divide-y divide-w060">
+          {cache.isLoading ? (
+            <div className="py-8 text-center text-sm text-t6">Cargando…</div>
+          ) : filtered.length === 0 ? (
+            <div className="py-8 text-center text-sm text-t6">
+              {cache.isError
+                ? "No se pudo leer la carpeta de caché."
+                : cache.data?.length === 0
+                  ? "No hay canciones guardadas en caché. La reproducción usa una caché temporal."
+                  : "Ninguna canción coincide con este filtro."}
+            </div>
+          ) : (
+            filtered.map((entry) => (
+              <CacheRow
+                key={entry.videoId}
+                entry={entry}
+                meta={libraryMeta.get(entry.videoId)}
+                inLibrary={libraryMeta.has(entry.videoId)}
+                libraryLoading={libraryLoading}
+                isDeleting={pending.has(entry.videoId)}
+                onDelete={() => deleteOne(entry.videoId)}
+              />
+            ))
+          )}
+        </div>
+      </div>
+    </Group>
+  );
+}
+
+function CacheRow({
+  entry,
+  meta,
+  inLibrary,
+  libraryLoading,
+  isDeleting,
+  onDelete,
+}: {
+  entry: CacheEntry;
+  meta: ShelfItem | undefined;
+  inLibrary: boolean;
+  libraryLoading: boolean;
+  isDeleting: boolean;
+  onDelete: () => void;
+}) {
+  // YouTube publishes thumbnails for every videoId on a public CDN, so we
+  // can render one without needing a real API round-trip just to draw
+  // this row.
+  const thumb = `https://i.ytimg.com/vi/${entry.videoId}/mqdefault.jpg`;
+  // Prefer Firestore metadata, then the on-disk sidecar written when the
+  // track was cached, then the raw videoId.
+  const title = meta?.title ?? entry.title ?? entry.videoId;
+  const subtitle =
+    meta?.artists?.map((a) => a.name).join(", ") ||
+    meta?.subtitle ||
+    entry.artist ||
+    "";
+  // The in-library badge depends on Firestore, but the title no
+  // longer does when a sidecar exists. Only skeleton the title while the
+  // walk is in flight AND we have no title from either source yet — that's
+  // the one case where a name might still appear. The timestamp below is
+  // derived from cache metadata we already have, so it stays visible
+  // throughout.
+  const resolving = libraryLoading && !meta && !entry.title;
+
+  return (
+    <div
+      className={cn(
+        // No hover — the row isn't clickable (only the trash button
+        // is). No rounding either: rounded corners made the divide-y
+        // hairline between rows curl up at its ends.
+        "flex items-center gap-3 py-2",
+        isDeleting && "opacity-50",
+      )}
+    >
+      <div className="relative size-10 shrink-0">
+        <img
+          src={thumb}
+          alt=""
+          loading="lazy"
+          className="size-full rounded-sm bg-w050 object-cover"
+          referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth <= 120 && img.naturalHeight <= 90) {
+              img.style.visibility = "hidden";
+            }
+          }}
+          onError={(e) => {
+            (e.target as HTMLImageElement).style.visibility = "hidden";
+          }}
+        />
+        <ArtworkOutline className="rounded-sm" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-5 items-center gap-2">
+          {resolving ? (
+            <Skeleton className="h-3.5 w-40 max-w-full rounded-xs" />
+          ) : (
+            <>
+              <span className="truncate text-sm font-medium">{title}</span>
+              {inLibrary && (
+                <Badge
+                  variant="secondary"
+                  title="En la biblioteca"
+                  aria-label="En la biblioteca"
+                  // Icon-only chip; px-1 tightens the now text-less pill so
+                  // it isn't mostly padding. Meaning is carried by the
+                  // title/aria-label instead of a visible caption.
+                  className="bg-emerald-500/15 px-1 text-emerald-600 dark:text-emerald-400"
+                >
+                  <IconLibraryFilled className="size-3" />
+                </Badge>
+              )}
+            </>
+          )}
+        </div>
+        <div className="truncate text-xs text-t7">
+          {subtitle ? `${subtitle} · ` : ""}
+          {formatRelative(entry.modifiedSecs)}
+        </div>
+      </div>
+      <span className="shrink-0 text-xs tabular-nums text-t7">
+        {formatBytes(entry.size)}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onDelete}
+        disabled={isDeleting}
+        aria-label="Eliminar canción de la caché"
+        className="text-t6 hover:text-acc2"
+      >
+        {isDeleting ? (
+          <IconLoader2 className="size-4 animate-spin" />
+        ) : (
+          <IconTrashFilled className="size-4" />
+        )}
+      </Button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Cover cache                                                         */
+/* ------------------------------------------------------------------ */
+
+function CoverCacheGroup() {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+
+  const stats = useQuery({
+    queryKey: ["cover-cache-stats"],
+    queryFn: () =>
+      invoke<{ count: number; bytes: number }>("cover_cache_stats"),
+    staleTime: 30_000,
+  });
+
+  const clear = async () => {
+    if (!stats.data?.count) return;
+    if (
+      !confirm(
+        `¿Eliminar ${stats.data.count} imagen${
+          stats.data.count === 1 ? "" : "es"
+        } (${formatBytes(stats.data.bytes)})?`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const freed = await invoke<number>("clear_cover_cache");
+      await qc.invalidateQueries({ queryKey: ["cover-cache-stats"] });
+      toast.success(`Caché de portadas vaciada — se liberaron ${formatBytes(freed)}`);
+    } catch (e) {
+      toast.error(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Group>
+      <SettingRow
+        icon={IconPhotoFilled}
+        title="Caché de portadas"
+        control={
+          // Counts live in the stat cards up top — the row keeps just
+          // the action.
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={clear}
+            disabled={busy || !stats.data?.count}
+          >
+            {busy ? (
+              <IconLoader2 className="animate-spin" />
+            ) : (
+              <IconTrashFilled />
+            )}
+            Borrar
+          </Button>
+        }
+      />
+    </Group>
+  );
+}

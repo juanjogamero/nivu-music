@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isSessionMember(sessionId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/sessions/$(sessionId)/members/$(request.auth.uid));
+    }
+
+    function isSessionOwner(sessionId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerUid
+          == request.auth.uid;
+    }
+
+    match /users/{userId}/library/{itemId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /sessions/{sessionId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow read: if isSessionOwner(sessionId) || isSessionMember(sessionId);
+      allow update, delete: if isSessionOwner(sessionId);
+
+      match /members/{memberUid} {
+        allow read: if isSessionOwner(sessionId) || isSessionMember(sessionId);
+        allow create, update: if isSessionOwner(sessionId)
+          || (signedIn() && memberUid == request.auth.uid);
+        allow delete: if isSessionOwner(sessionId)
+          || (signedIn() && memberUid == request.auth.uid);
+      }
+
+      match /state/{document=**} {
+        allow read: if isSessionOwner(sessionId) || isSessionMember(sessionId);
+        allow write: if isSessionOwner(sessionId) || isSessionMember(sessionId);
+      }
+    }
+  }
+}
