@@ -41,9 +41,7 @@ export const useAvatarStore = create<State>()(
           byUid: {
             ...s.byUid,
             [uid]: {
-              color: AVATAR_COLORS[0],
-              emoji: "",
-              ...s.byUid[uid],
+              ...(s.byUid[uid] ?? { color: AVATAR_COLORS[0], emoji: "" }),
               ...patch,
             },
           },
