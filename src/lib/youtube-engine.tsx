@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { toast } from "sonner";
 import { invoke } from "@/lib/platform";
 import { useQueueExtension } from "@/lib/queue-extension";
+import { useSleepTimerEngine } from "@/lib/store/sleep-timer";
 import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
 import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 import { usePlaybackSettings } from "@/lib/store/playback-settings";
@@ -43,7 +44,10 @@ type YTPlayer = {
 };
 
 type YTNamespace = {
-  Player: new (el: string | HTMLElement, opts: Record<string, unknown>) => YTPlayer;
+  Player: new (
+    el: string | HTMLElement,
+    opts: Record<string, unknown>,
+  ) => YTPlayer;
 };
 
 declare global {
@@ -81,7 +85,9 @@ const playerVolume = (v: number) =>
   Math.round(Math.max(0, Math.min(1, v)) ** 2 * 100);
 
 const buildArtistLabel = (t: QueueTrack) =>
-  t.artists?.length ? t.artists.map((a) => a.name).join(", ") : (t.subtitle ?? "");
+  t.artists?.length
+    ? t.artists.map((a) => a.name).join(", ")
+    : (t.subtitle ?? "");
 
 let player: YTPlayer | null = null;
 let playerReady: Promise<YTPlayer> | null = null;
@@ -114,7 +120,8 @@ function ensurePlayer(): Promise<YTPlayer> {
               player = instance;
               resolve(instance);
             },
-            onStateChange: (e: { data: number }) => onPlayerEvent?.state(e.data),
+            onStateChange: (e: { data: number }) =>
+              onPlayerEvent?.state(e.data),
             onError: (e: { data: number }) => onPlayerEvent?.error(e.data),
             onAutoplayBlocked: () => onPlayerEvent?.blocked(),
           },
@@ -129,6 +136,7 @@ function ensurePlayer(): Promise<YTPlayer> {
 
 export function useYoutubeEngine() {
   useQueueExtension();
+  useSleepTimerEngine();
 
   const consecutiveErrors = useRef(0);
   const recorded = useRef<string | null>(null);

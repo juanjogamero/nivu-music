@@ -126,13 +126,56 @@ function shelfItemToTrack(item: ShelfItem | QueueTrack): QueueTrack | null {
   };
 }
 
-function fisherYates<T>(arr: readonly T[]): T[] {
-  const result = arr.slice();
-  for (let i = result.length - 1; i > 0; i--) {
+function artistKey(t: unknown): string {
+  const a = (t as { artists?: { name?: string }[] } | null)?.artists?.[0]?.name;
+  return (a ?? "").trim().toLowerCase();
+}
+
+/**
+ * Aleatorio «de verdad»: cada canción sale una sola vez por pasada y no se
+ * ponen seguidas canciones del mismo artista cuando hay alternativa
+ * (`before` es la canción que suena justo antes del tramo que se mezcla).
+ */
+function fisherYates<T>(arr: readonly T[], before?: unknown): T[] {
+  const pool = arr.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return result;
+  const out: T[] = [];
+  let last = before === undefined ? "" : artistKey(before);
+  let last2 = "";
+  while (pool.length) {
+    const counts = new Map<string, number>();
+    for (const t of pool) {
+      const k = artistKey(t);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const ok = (k: string, avoid2: boolean) =>
+      k === "" || (k !== last && (!avoid2 || k !== last2));
+    let candidates = pool.filter((t) => ok(artistKey(t), true));
+    if (!candidates.length)
+      candidates = pool.filter((t) => ok(artistKey(t), false));
+    if (!candidates.length) candidates = pool.slice();
+    // Si un artista ocupa ya la mitad de lo que queda, se reparte ahora para no
+    // dejarlo todo junto al final.
+    let pick = candidates[0];
+    let best = 0;
+    for (const t of candidates) {
+      const k = artistKey(t);
+      const c = k ? (counts.get(k) ?? 0) : 0;
+      if (c > best) {
+        best = c;
+        pick = t;
+      }
+    }
+    if (best * 2 < pool.length + 1) pick = candidates[0]; // sin urgencia: azar puro
+    pool.splice(pool.indexOf(pick), 1);
+    out.push(pick);
+    last2 = last;
+    last = artistKey(pick);
+  }
+  return out;
 }
 
 const MAX_PERSISTED_QUEUE_TRACKS = 300;
@@ -211,7 +254,7 @@ const playbackStateCreator: StateCreator<PlaybackState> = (set, get) => ({
       : [mapped];
     // Honour an active shuffle for the trailing tracks (current stays first).
     if (get().shuffle && queue.length > 1) {
-      queue = [queue[0], ...fisherYates(queue.slice(1))];
+      queue = [queue[0], ...fisherYates(queue.slice(1), queue[0])];
     }
     set({
       queue,
@@ -233,7 +276,10 @@ const playbackStateCreator: StateCreator<PlaybackState> = (set, get) => ({
     // the upcoming portion, matching setShuffle's semantics.
     let queue = tracks;
     if (get().shuffle) {
-      queue = [...tracks.slice(0, i + 1), ...fisherYates(tracks.slice(i + 1))];
+      queue = [
+        ...tracks.slice(0, i + 1),
+        ...fisherYates(tracks.slice(i + 1), tracks[i]),
+      ];
     }
     set({
       queue,
@@ -496,7 +542,7 @@ const playbackStateCreator: StateCreator<PlaybackState> = (set, get) => ({
       // through tracks the user actually heard.
       const after = Math.max(0, s.index + 1);
       const head = s.queue.slice(0, after);
-      const tail = fisherYates(s.queue.slice(after));
+      const tail = fisherYates(s.queue.slice(after), s.queue[after - 1]);
       return { shuffle: true, queue: [...head, ...tail] };
     });
   },

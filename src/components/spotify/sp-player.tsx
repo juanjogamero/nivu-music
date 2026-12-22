@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { SpSleep } from "@/components/spotify/sp-sleep";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { QueuePopover } from "@/components/layout/queue-panel";
@@ -26,7 +27,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { toggleLiked } from "@/lib/like-actions";
 import { getSavedSongIdsSet } from "@/lib/saved-song";
 import { openFullscreen } from "@/lib/store/fullscreen";
-import { currentTrack, usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
+import {
+  currentTrack,
+  usePlaybackStore,
+  type QueueTrack,
+} from "@/lib/store/playback";
 import { useScrubStore } from "@/lib/store/scrub";
 import { bestThumb, useArtColor } from "@/lib/use-art-color";
 
@@ -74,9 +79,12 @@ function useLike(track: QueueTrack | null) {
   const liked = track ? getSavedSongIdsSet(songs).has(track.videoId) : false;
   const toggle = () => {
     if (!track) return;
-    void toggleLiked({ toggleSong, videoId: track.videoId, wasLiked: liked, track }).catch((e) =>
-      toast.error(String(e)),
-    );
+    void toggleLiked({
+      toggleSong,
+      videoId: track.videoId,
+      wasLiked: liked,
+      track,
+    }).catch((e) => toast.error(String(e)));
   };
   return { liked, toggle };
 }
@@ -97,7 +105,13 @@ export function usePlayerState() {
   );
 }
 
-export function PlayGlyph({ loading, playing }: { loading: boolean; playing: boolean }) {
+export function PlayGlyph({
+  loading,
+  playing,
+}: {
+  loading: boolean;
+  playing: boolean;
+}) {
   if (loading) return <i className="sp-spin" aria-hidden="true" />;
   return playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />;
 }
@@ -111,9 +125,27 @@ export function SpPlayer() {
 }
 
 function PlayerBar({ track }: { track: QueueTrack }) {
-  const { playing, status, position, duration, shuffle, repeat, volume, muted, error } = usePlayerState();
-  const { toggle, next, prev, seek, setShuffle, cycleRepeat, setVolume, toggleMute } =
-    usePlaybackStore.getState();
+  const {
+    playing,
+    status,
+    position,
+    duration,
+    shuffle,
+    repeat,
+    volume,
+    muted,
+    error,
+  } = usePlayerState();
+  const {
+    toggle,
+    next,
+    prev,
+    seek,
+    setShuffle,
+    cycleRepeat,
+    setVolume,
+    toggleMute,
+  } = usePlaybackStore.getState();
   const scrub = useScrubStore((s) => s.scrub);
   const setScrub = useScrubStore((s) => s.setScrub);
   const { liked, toggle: like } = useLike(track);
@@ -130,27 +162,59 @@ function PlayerBar({ track }: { track: QueueTrack }) {
           </div>
         ) : null}
         <div className="sp-now">
-          <button type="button" className="sp-now-art" onClick={() => openFullscreen()} aria-label="Abrir reproductor">
-            <Thumbnail thumbnails={track.thumbnails} alt="" className="sp-cover" targetSize={128} highRes />
+          <button
+            type="button"
+            className="sp-now-art"
+            onClick={() => openFullscreen()}
+            aria-label="Abrir reproductor"
+          >
+            <Thumbnail
+              thumbnails={track.thumbnails}
+              alt=""
+              className="sp-cover"
+              targetSize={128}
+              highRes
+            />
           </button>
           <div className="sp-now-text">
-            <button type="button" className="sp-now-title" onClick={() => openFullscreen()}>
+            <button
+              type="button"
+              className="sp-now-title"
+              onClick={() => openFullscreen()}
+            >
               {track.title}
             </button>
             <small>
-              <ArtistLinks artists={track.artists} fallback={track.subtitle ?? ""} className="" />
+              <ArtistLinks
+                artists={track.artists}
+                fallback={track.subtitle ?? ""}
+                className=""
+              />
             </small>
           </div>
-          <SpIcon title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"} on={liked} className="sp-heart" onClick={like}>
+          <SpIcon
+            title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"}
+            on={liked}
+            className="sp-heart"
+            onClick={like}
+          >
             <Heart fill={liked ? "currentColor" : "none"} />
           </SpIcon>
         </div>
         <div className="sp-transport">
           <div className="sp-controls">
-            <SpIcon title="Aleatorio" on={shuffle} className="has-dot" onClick={() => setShuffle(!shuffle)}>
+            <SpIcon
+              title="Aleatorio"
+              on={shuffle}
+              className="has-dot"
+              onClick={() => setShuffle(!shuffle)}
+            >
               <Shuffle />
             </SpIcon>
-            <SpIcon title="Anterior" onClick={() => (position > 4 ? seek(0) : prev())}>
+            <SpIcon
+              title="Anterior"
+              onClick={() => (position > 4 ? seek(0) : prev())}
+            >
               <SkipBack fill="currentColor" />
             </SpIcon>
             <button
@@ -165,7 +229,12 @@ function PlayerBar({ track }: { track: QueueTrack }) {
             <SpIcon title="Siguiente" onClick={next}>
               <SkipForward fill="currentColor" />
             </SpIcon>
-            <SpIcon title={repeatLabel(repeat)} on={repeat !== "off"} className="has-dot" onClick={cycleRepeat}>
+            <SpIcon
+              title={repeatLabel(repeat)}
+              on={repeat !== "off"}
+              className="has-dot"
+              onClick={cycleRepeat}
+            >
               {repeat === "one" ? <Repeat1 /> : <Repeat />}
             </SpIcon>
           </div>
@@ -189,10 +258,21 @@ function PlayerBar({ track }: { track: QueueTrack }) {
         <div className="sp-tools">
           <QueuePopover />
           <PlayerMoreMenu track={track} />
-          <SpIcon title={vol ? "Silenciar" : "Activar sonido"} onClick={toggleMute}>
+          <SpSleep />
+          <SpIcon
+            title={vol ? "Silenciar" : "Activar sonido"}
+            onClick={toggleMute}
+          >
             {vol === 0 ? <VolumeX /> : vol < 0.5 ? <Volume1 /> : <Volume2 />}
           </SpIcon>
-          <SpSlider label="Volumen" value={vol} max={1} step={0.01} onChange={setVolume} className="is-volume" />
+          <SpSlider
+            label="Volumen"
+            value={vol}
+            max={1}
+            step={0.01}
+            onChange={setVolume}
+            className="is-volume"
+          />
           <SpIcon title="Pantalla completa" onClick={() => openFullscreen()}>
             <Maximize2 />
           </SpIcon>
@@ -211,23 +291,48 @@ function MiniPlayer({ track }: { track: QueueTrack }) {
   const pct = duration > 0 ? Math.min(100, (100 * position) / duration) : 0;
 
   return (
-    <div className="sp-mini" style={{ "--tint": color } as React.CSSProperties} aria-label="Reproductor">
+    <div
+      className="sp-mini"
+      style={{ "--tint": color } as React.CSSProperties}
+      aria-label="Reproductor"
+    >
       {status === "error" && error ? (
         <div role="alert" className="sp-player-error is-mini">
           No se pudo reproducir esta canción.
         </div>
       ) : null}
-      <button type="button" className="sp-mini-main" onClick={() => openFullscreen()} aria-label={`Abrir ${track.title}`}>
-        <Thumbnail thumbnails={track.thumbnails} alt="" className="sp-cover" targetSize={96} />
+      <button
+        type="button"
+        className="sp-mini-main"
+        onClick={() => openFullscreen()}
+        aria-label={`Abrir ${track.title}`}
+      >
+        <Thumbnail
+          thumbnails={track.thumbnails}
+          alt=""
+          className="sp-cover"
+          targetSize={96}
+        />
         <span className="sp-mini-text">
           <b>{track.title}</b>
-          <small>{track.artists?.map((a) => a.name).join(", ") || track.subtitle}</small>
+          <small>
+            {track.artists?.map((a) => a.name).join(", ") || track.subtitle}
+          </small>
         </span>
       </button>
-      <SpIcon title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"} on={liked} className="sp-heart" onClick={like}>
+      <SpIcon
+        title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"}
+        on={liked}
+        className="sp-heart"
+        onClick={like}
+      >
         <Heart fill={liked ? "currentColor" : "none"} />
       </SpIcon>
-      <SpIcon title={playing ? "Pausar" : "Reproducir"} className="sp-mini-play" onClick={toggle}>
+      <SpIcon
+        title={playing ? "Pausar" : "Reproducir"}
+        className="sp-mini-play"
+        onClick={toggle}
+      >
         <PlayGlyph loading={loading} playing={playing} />
       </SpIcon>
       <span className="sp-mini-bar" aria-hidden="true">

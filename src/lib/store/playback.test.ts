@@ -305,3 +305,26 @@ describe("playback prev()", () => {
     expect(usePlaybackStore.getState().pendingSeek).toBe(0);
   });
 });
+
+describe("aleatorio inteligente", () => {
+  it("no deja dos canciones seguidas del mismo artista cuando hay alternativa", () => {
+    const mk = (id: string, artist: string) => ({
+      ...track(id),
+      artists: [{ name: artist }],
+    });
+    const queue = [
+      ...Array.from({ length: 6 }, (_, i) => mk(`a${i}`, "A")),
+      ...Array.from({ length: 6 }, (_, i) => mk(`b${i}`, "B")),
+      ...Array.from({ length: 6 }, (_, i) => mk(`c${i}`, "C")),
+    ];
+    for (let n = 0; n < 40; n++) {
+      setup({ queue, index: 0, shuffle: false });
+      usePlaybackStore.getState().setShuffle(true);
+      const q = usePlaybackStore.getState().queue;
+      expect(new Set(q.map((t) => t.videoId)).size).toBe(queue.length);
+      for (let i = 1; i < q.length; i++) {
+        expect(q[i].artists?.[0].name).not.toBe(q[i - 1].artists?.[0].name);
+      }
+    }
+  });
+});

@@ -7,6 +7,7 @@ import { toggleLiked } from "@/lib/like-actions";
 import { getSavedSongIdsSet } from "@/lib/saved-song";
 import { fetchStreamStatus, streamUrlFor } from "@/lib/stream";
 import { useQueueExtension } from "@/lib/queue-extension";
+import { useSleepTimerEngine } from "@/lib/store/sleep-timer";
 import { AudioGraph, canSelectOutputDevice } from "@/lib/audio-graph";
 import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
 import { eqGains, usePlaybackSettings } from "@/lib/store/playback-settings";
@@ -822,6 +823,7 @@ export function useAudioEngine() {
   }, [songs, toggleSong]);
 
   useQueueExtension();
+  useSleepTimerEngine();
 
   // Push metadata + playback state to the OS media controls. Native backends
   // interpolate the scrubber between pushes while the state is

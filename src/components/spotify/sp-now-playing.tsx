@@ -14,7 +14,12 @@ import { toast } from "sonner";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { SpIcon } from "@/components/spotify/sp-bits";
-import { PlayGlyph, SpSlider, usePlayerState } from "@/components/spotify/sp-player";
+import { SpSleep } from "@/components/spotify/sp-sleep";
+import {
+  PlayGlyph,
+  SpSlider,
+  usePlayerState,
+} from "@/components/spotify/sp-player";
 import { QueueBody } from "@/components/layout/queue-panel";
 import { PlayerMoreMenu } from "@/components/layout/player-more-menu";
 import { formatTime, repeatLabel } from "@/components/layout/player-bar";
@@ -31,8 +36,10 @@ export function SpNowPlaying() {
   const open = useFullscreenStore((s) => s.open);
   const setOpen = useFullscreenStore((s) => s.setOpen);
   const track = usePlaybackStore(currentTrack);
-  const { playing, status, position, duration, shuffle, repeat } = usePlayerState();
-  const { toggle, next, prev, seek, setShuffle, cycleRepeat } = usePlaybackStore.getState();
+  const { playing, status, position, duration, shuffle, repeat } =
+    usePlayerState();
+  const { toggle, next, prev, seek, setShuffle, cycleRepeat } =
+    usePlaybackStore.getState();
   const scrub = useScrubStore((s) => s.scrub);
   const setScrub = useScrubStore((s) => s.setScrub);
   const { songs, toggleSong } = useLibrary();
@@ -91,14 +98,24 @@ export function SpNowPlaying() {
       </div>
 
       <div className="sp-np-art">
-        <Thumbnail thumbnails={track.thumbnails} alt={track.title} className="sp-np-img" targetSize={720} highRes />
+        <Thumbnail
+          thumbnails={track.thumbnails}
+          alt={track.title}
+          className="sp-np-img"
+          targetSize={720}
+          highRes
+        />
       </div>
 
       <div className="sp-np-info">
         <div className="sp-np-text">
           <b>{track.title}</b>
           <span>
-            <ArtistLinks artists={track.artists} fallback={track.subtitle ?? ""} className="" />
+            <ArtistLinks
+              artists={track.artists}
+              fallback={track.subtitle ?? ""}
+              className=""
+            />
           </span>
         </div>
         <SpIcon
@@ -106,9 +123,12 @@ export function SpNowPlaying() {
           on={liked}
           className="sp-heart is-lg"
           onClick={() =>
-            void toggleLiked({ toggleSong, videoId: track.videoId, wasLiked: liked, track }).catch((e) =>
-              toast.error(String(e)),
-            )
+            void toggleLiked({
+              toggleSong,
+              videoId: track.videoId,
+              wasLiked: liked,
+              track,
+            }).catch((e) => toast.error(String(e)))
           }
         >
           <Heart fill={liked ? "currentColor" : "none"} />
@@ -136,33 +156,61 @@ export function SpNowPlaying() {
       </div>
 
       <div className="sp-np-controls">
-        <SpIcon title="Aleatorio" on={shuffle} className="has-dot is-lg" onClick={() => setShuffle(!shuffle)}>
+        <SpIcon
+          title="Aleatorio"
+          on={shuffle}
+          className="has-dot is-lg"
+          onClick={() => setShuffle(!shuffle)}
+        >
           <Shuffle />
         </SpIcon>
-        <SpIcon title="Anterior" className="is-xl" onClick={() => (position > 4 ? seek(0) : prev())}>
+        <SpIcon
+          title="Anterior"
+          className="is-xl"
+          onClick={() => (position > 4 ? seek(0) : prev())}
+        >
           <SkipBack fill="currentColor" />
         </SpIcon>
-        <button type="button" className="sp-np-play" aria-label={playing ? "Pausar" : "Reproducir"} onClick={toggle}>
+        <button
+          type="button"
+          className="sp-np-play"
+          aria-label={playing ? "Pausar" : "Reproducir"}
+          onClick={toggle}
+        >
           <PlayGlyph loading={loading} playing={playing} />
         </button>
         <SpIcon title="Siguiente" className="is-xl" onClick={next}>
           <SkipForward fill="currentColor" />
         </SpIcon>
-        <SpIcon title={repeatLabel(repeat)} on={repeat !== "off"} className="has-dot is-lg" onClick={cycleRepeat}>
+        <SpIcon
+          title={repeatLabel(repeat)}
+          on={repeat !== "off"}
+          className="has-dot is-lg"
+          onClick={cycleRepeat}
+        >
           {repeat === "one" ? <Repeat1 /> : <Repeat />}
         </SpIcon>
       </div>
 
       <div className="sp-np-bottom">
-        <span />
+        <SpSleep />
         <SpIcon title="Cola de reproducción" onClick={() => setQueue(true)}>
           <ListMusic />
         </SpIcon>
       </div>
 
       {queue && (
-        <div className="sp-sheet" role="dialog" aria-label="Cola de reproducción">
-          <button type="button" className="sp-sheet-scrim" aria-label="Cerrar cola" onClick={() => setQueue(false)} />
+        <div
+          className="sp-sheet"
+          role="dialog"
+          aria-label="Cola de reproducción"
+        >
+          <button
+            type="button"
+            className="sp-sheet-scrim"
+            aria-label="Cerrar cola"
+            onClick={() => setQueue(false)}
+          />
           <div className="sp-sheet-body">
             <span className="sp-sheet-grip" aria-hidden="true" />
             <QueueBody onClose={() => setQueue(false)} />
