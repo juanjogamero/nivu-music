@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { clearOffline, useOffline } from "@/lib/offline-store";
 import { fmtSize } from "@/lib/offline";
 import { removeOffline } from "@/lib/offline-store";
+import { useAutoDownload } from "@/lib/auto-download";
 import { usePlaybackStore } from "@/lib/store/playback";
 
 export const Route = createFileRoute("/downloads")({
@@ -17,6 +18,7 @@ const thumb = (id: string) => [
 function DownloadsPage() {
   const items = useOffline((s) => s.items);
   const active = useOffline((s) => s.active);
+  const auto = useAutoDownload();
   const list = Object.values(items).sort((a, b) => b.ts - a.ts);
   const total = list.reduce((n, x) => n + x.size, 0);
   const playAll = (from = 0) => {
@@ -42,6 +44,36 @@ function DownloadsPage() {
           </>
         )}
       </p>
+      <div className="sp-auto-dl">
+        <label>
+          <input
+            type="checkbox"
+            checked={auto.enabled}
+            onChange={(e) => auto.setEnabled(e.target.checked)}
+          />
+          <span>
+            <b>Descargar automáticamente mis «Me gusta»</b>
+            <small>
+              Guarda las últimas 100 para que suenen aunque YouTube bloquee.
+            </small>
+          </span>
+        </label>
+        <label className={auto.enabled ? "" : "is-off"}>
+          <input
+            type="checkbox"
+            checked={auto.wifiOnly}
+            disabled={!auto.enabled}
+            onChange={(e) => auto.setWifiOnly(e.target.checked)}
+          />
+          <span>
+            <b>Solo con wifi</b>
+            <small>
+              En iPhone el navegador no indica el tipo de red: allí se
+              descargará siempre.
+            </small>
+          </span>
+        </label>
+      </div>
       {Object.keys(active).length > 0 && (
         <p className="sp-stats-sub">
           Descargando {Object.keys(active).length}…

@@ -33,7 +33,11 @@ afterEach(() => {
 describe("acceso por contraseña", () => {
   it("guarda la sesión tras un login correcto y la envía al servidor sin secretos en la URL", async () => {
     const access = await load();
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { session: "s.1.abc", expires: future() }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(200, { session: "s.1.abc", expires: future() }),
+      );
     vi.stubGlobal("fetch", fetchMock);
     await access.accessLogin("mi-clave");
     expect(access.getAccessSession()).toBe("s.1.abc");
@@ -45,23 +49,36 @@ describe("acceso por contraseña", () => {
   it("traduce los errores del servidor a mensajes claros", async () => {
     const access = await load();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(401)));
-    await expect(access.accessLogin("x")).rejects.toThrow("Contraseña incorrecta.");
+    await expect(access.accessLogin("x")).rejects.toThrow(
+      "Contraseña incorrecta.",
+    );
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(429)));
-    await expect(access.accessLogin("x")).rejects.toThrow("Demasiados intentos");
+    await expect(access.accessLogin("x")).rejects.toThrow(
+      "Demasiados intentos",
+    );
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("net")));
-    await expect(access.accessLogin("x")).rejects.toThrow("No se pudo conectar");
+    await expect(access.accessLogin("x")).rejects.toThrow(
+      "No se pudo conectar",
+    );
     expect(access.getAccessSession()).toBeNull();
   });
 
   it("ignora una sesión caducada guardada", async () => {
     const access = await load();
-    localStorage.setItem("nivu-access", JSON.stringify({ session: "s.1.abc", expires: 10 }));
+    localStorage.setItem(
+      "nivu-access",
+      JSON.stringify({ session: "s.1.abc", expires: 10 }),
+    );
     expect(access.getAccessSession()).toBeNull();
   });
 
   it("verifyAccess borra la sesión si el servidor la rechaza y la conserva sin conexión", async () => {
     const access = await load();
-    const login = vi.fn().mockResolvedValue(jsonResponse(200, { session: "s.1.abc", expires: future() }));
+    const login = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(200, { session: "s.1.abc", expires: future() }),
+      );
     vi.stubGlobal("fetch", login);
     await access.accessLogin("x");
 
@@ -84,7 +101,14 @@ describe("acceso por contraseña", () => {
     const access = await load();
     const { getStreamBaseUrl } = await import("./stream");
     await expect(getStreamBaseUrl()).rejects.toThrow("Sin acceso");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, { session: "s.9.zzz", expires: future() })));
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(200, { session: "s.9.zzz", expires: future() }),
+        ),
+    );
     await access.accessLogin("x");
     await expect(getStreamBaseUrl()).resolves.toBe(`${ORIGIN}/s.9.zzz`);
     access.accessLogout();

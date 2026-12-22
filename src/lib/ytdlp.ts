@@ -38,29 +38,35 @@ export function useYtdlpSetup(): void {
       listen<YtdlpState>("ytdlp-state", (e) => {
         const { phase, message } = e.payload;
         if (phase === "downloading") {
-        sawDownloadRef.current = true;
-        toast.loading("Preparando el motor de audio (descargando yt-dlp)…", {
-          id: TOAST_ID,
-          duration: Infinity,
-        });
+          sawDownloadRef.current = true;
+          toast.loading("Preparando el motor de audio (descargando yt-dlp)…", {
+            id: TOAST_ID,
+            duration: Infinity,
+          });
         } else if (phase === "ready") {
           if (sawDownloadRef.current) {
             sawDownloadRef.current = false;
-            toast.success("Motor de audio listo", { id: TOAST_ID, duration: 4000 });
+            toast.success("Motor de audio listo", {
+              id: TOAST_ID,
+              duration: 4000,
+            });
           }
         } else if (phase === "error") {
-        sawDownloadRef.current = false;
-        toast.error("No se pudo descargar yt-dlp. La reproducción no funcionará.", {
-          id: TOAST_ID,
-          duration: Infinity,
-          description: message ?? undefined,
-          action: {
-            label: "Reintentar",
-            onClick: () => {
-              runYtdlpCommand("ensure_ytdlp");
+          sawDownloadRef.current = false;
+          toast.error(
+            "No se pudo descargar yt-dlp. La reproducción no funcionará.",
+            {
+              id: TOAST_ID,
+              duration: Infinity,
+              description: message ?? undefined,
+              action: {
+                label: "Reintentar",
+                onClick: () => {
+                  runYtdlpCommand("ensure_ytdlp");
+                },
+              },
             },
-          },
-          });
+          );
         }
       }).then((un) => {
         if (cancelled) {
@@ -70,7 +76,8 @@ export function useYtdlpSetup(): void {
         dispose = un;
         // Listener is live — safe to start the Rust side now.
         runYtdlpCommand("ensure_ytdlp");
-      }));
+      }),
+    );
 
     return () => {
       cancelled = true;

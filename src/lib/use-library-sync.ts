@@ -24,7 +24,8 @@ export function listenSyncProgress(
 
 export async function syncLibraryNow(): Promise<void> {
   const uid = getCurrentUser()?.uid;
-  if (!uid || isGuestUid(uid)) throw new Error("Inicia sesión para sincronizar la biblioteca.");
+  if (!uid || isGuestUid(uid))
+    throw new Error("Inicia sesión para sincronizar la biblioteca.");
   await syncLibraryToFirestore(db, uid, true);
 }
 

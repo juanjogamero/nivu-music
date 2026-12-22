@@ -18,6 +18,8 @@ import { toast } from "sonner";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { CarView, KaraokeView } from "@/components/spotify/np-modes";
+import { SpMore } from "@/components/spotify/sp-more";
 import { NpSeek } from "@/components/spotify/np-seek";
 import { LyricsPanel } from "@/components/spotify/sp-lyrics";
 import { useNpUi } from "@/lib/store/np-ui";
@@ -87,6 +89,7 @@ export function SpNowPlaying() {
   const setScrub = useScrubStore((s) => s.setScrub);
   const { songs, toggleSong } = useLibrary();
   const color = useArtColor(bestThumb(track?.thumbnails), track?.title ?? "");
+  const mode = useNpUi((s) => s.mode);
   const tab = useNpUi((s) => s.tab);
   const setTab = useNpUi((s) => s.setTab);
   const wide = useWide();
@@ -360,6 +363,7 @@ export function SpNowPlaying() {
           >
             <ListMusic />
           </SpIcon>
+          <SpMore track={track} />
           {wide && (
             <div className="np-vol">
               <SpIcon
@@ -387,6 +391,8 @@ export function SpNowPlaying() {
           )}
         </div>
       </footer>
+      {mode === "karaoke" && <KaraokeView track={track} />}
+      {mode === "car" && <CarView track={track} />}
     </div>
   );
 }

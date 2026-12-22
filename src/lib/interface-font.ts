@@ -44,7 +44,11 @@ export const INTERFACE_FONTS: {
     label: "IBM Plex Sans",
     stack: "'IBM Plex Sans Variable', system-ui, sans-serif",
   },
-  { id: "system", label: "Predeterminada del sistema", stack: SYSTEM_FONT_STACK },
+  {
+    id: "system",
+    label: "Predeterminada del sistema",
+    stack: SYSTEM_FONT_STACK,
+  },
 ];
 
 export function interfaceFontStack(id: InterfaceFont): string {

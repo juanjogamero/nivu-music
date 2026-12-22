@@ -9,7 +9,8 @@ import { bestThumb, useArtColor } from "@/lib/use-art-color";
 function kindLabel(path: string, round: boolean): string {
   if (round || path.startsWith("/artist")) return "Artista";
   if (path.startsWith("/album")) return "Álbum";
-  if (path.startsWith("/playlist") || path.startsWith("/library")) return "Playlist";
+  if (path.startsWith("/playlist") || path.startsWith("/library"))
+    return "Playlist";
   return "";
 }
 
@@ -64,15 +65,28 @@ export function SpHero() {
 
   return (
     <>
-      <div className={"sp-sticky" + (stuck ? " is-shown" : "")} style={style} aria-hidden={!stuck}>
+      <div
+        className={"sp-sticky" + (stuck ? " is-shown" : "")}
+        style={style}
+        aria-hidden={!stuck}
+      >
         {config.onPlay && (
-          <button type="button" className="sp-fab is-md is-static" aria-label={`Reproducir ${config.title}`} tabIndex={stuck ? 0 : -1} onClick={config.onPlay}>
+          <button
+            type="button"
+            className="sp-fab is-md is-static"
+            aria-label={`Reproducir ${config.title}`}
+            tabIndex={stuck ? 0 : -1}
+            onClick={config.onPlay}
+          >
             <Play fill="currentColor" />
           </button>
         )}
         <b>{config.title}</b>
       </div>
-      <section className={"sp-hero" + (config.round ? " is-artist" : "")} style={style}>
+      <section
+        className={"sp-hero" + (config.round ? " is-artist" : "")}
+        style={style}
+      >
         <div className="sp-hero-band">
           <div className="sp-hero-cover">
             <Thumbnail
@@ -86,13 +100,20 @@ export function SpHero() {
           </div>
           <div className="sp-hero-info">
             {label && <span className="sp-hero-kind">{label}</span>}
-            <h1 className={"sp-hero-title " + titleSize(config.title)} title={config.title}>
+            <h1
+              className={"sp-hero-title " + titleSize(config.title)}
+              title={config.title}
+            >
               {config.title}
             </h1>
             {(config.subtitle || config.metadata) && (
               <p className="sp-hero-meta">
-                {config.subtitle ? <span className="sp-hero-sub">{config.subtitle}</span> : null}
-                {config.subtitle && config.metadata ? <span aria-hidden="true"> • </span> : null}
+                {config.subtitle ? (
+                  <span className="sp-hero-sub">{config.subtitle}</span>
+                ) : null}
+                {config.subtitle && config.metadata ? (
+                  <span aria-hidden="true"> • </span>
+                ) : null}
                 {config.metadata ? <span>{config.metadata}</span> : null}
               </p>
             )}
@@ -102,18 +123,29 @@ export function SpHero() {
           <div className="sp-hero-actions-start">{config.actions}</div>
           <div className="sp-hero-actions-end">
             {config.onShuffle && (
-              <SpIcon title="Reproducir en aleatorio" className="is-lg" onClick={config.onShuffle}>
+              <SpIcon
+                title="Reproducir en aleatorio"
+                className="is-lg"
+                onClick={config.onShuffle}
+              >
                 <Shuffle />
               </SpIcon>
             )}
             {config.onPlay && (
-              <button type="button" className="sp-fab is-lg is-static" aria-label={`Reproducir ${config.title}`} onClick={config.onPlay}>
+              <button
+                type="button"
+                className="sp-fab is-lg is-static"
+                aria-label={`Reproducir ${config.title}`}
+                onClick={config.onPlay}
+              >
                 <Play fill="currentColor" />
               </button>
             )}
           </div>
         </div>
-        {config.toolbar ? <div className="sp-hero-toolbar">{config.toolbar}</div> : null}
+        {config.toolbar ? (
+          <div className="sp-hero-toolbar">{config.toolbar}</div>
+        ) : null}
       </section>
     </>
   );

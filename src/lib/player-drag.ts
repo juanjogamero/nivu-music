@@ -79,7 +79,9 @@ export const usePlayerDragStore = create<DragState>((set) => ({
  * `enabled = false` (e.g. inside the floating window itself) skips
  * everything so the OS title-bar drag isn't competed with.
  */
-export function usePlayerCoverDrag({ enabled = true }: { enabled?: boolean } = {}) {
+export function usePlayerCoverDrag({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
   const setMode = useLayoutStore((s) => s.setMode);
   const setActive = usePlayerDragStore((s) => s.setActive);
   const setZone = usePlayerDragStore((s) => s.setZone);

@@ -68,7 +68,10 @@ export async function downloadTrack(t: DownloadTrack): Promise<void> {
 }
 
 /** Descarga varias canciones de dos en dos y avisa del resultado. */
-export async function downloadMany(tracks: DownloadTrack[]): Promise<void> {
+export async function downloadMany(
+  tracks: DownloadTrack[],
+  opts: { silent?: boolean } = {},
+): Promise<void> {
   if (!offlineSupported()) {
     toast.error("Este navegador no permite guardar música sin conexión");
     return;
@@ -77,12 +80,13 @@ export async function downloadMany(tracks: DownloadTrack[]): Promise<void> {
     (t) => !useOffline.getState().items[streamIdFor(t.id)],
   );
   if (todo.length === 0) {
-    toast.message("Ya está todo descargado");
+    if (!opts.silent) toast.message("Ya está todo descargado");
     return;
   }
-  toast.message(
-    `Descargando ${todo.length} ${todo.length === 1 ? "canción" : "canciones"}…`,
-  );
+  if (!opts.silent)
+    toast.message(
+      `Descargando ${todo.length} ${todo.length === 1 ? "canción" : "canciones"}…`,
+    );
   let ok = 0;
   let firstError = "";
   const queue = [...todo];
@@ -98,6 +102,7 @@ export async function downloadMany(tracks: DownloadTrack[]): Promise<void> {
   };
   await Promise.all([worker(), worker()]);
   const failed = todo.length - ok;
+  if (opts.silent) return;
   if (failed === 0)
     toast.success(`Descargadas ${ok} para escuchar sin conexión`);
   else toast.error(`${ok} descargadas, ${failed} con error: ${firstError}`);

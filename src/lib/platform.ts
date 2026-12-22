@@ -21,7 +21,8 @@ export const AUDIO_ORIGIN: string = (
 export const ACCESS_REQUIRED = IS_WEB && AUDIO_ORIGIN !== "";
 
 /** Web con servidor de audio: reproduce solo audio, igual que ARMORY de escritorio. */
-export const WEB_AUDIO = IS_WEB && (STREAM_BASE_URL !== "" || AUDIO_ORIGIN !== "");
+export const WEB_AUDIO =
+  IS_WEB && (STREAM_BASE_URL !== "" || AUDIO_ORIGIN !== "");
 
 /** URL del proxy de catálogo (Cloudflare Worker) usado solo en la versión web. */
 export const CATALOG_PROXY_URL: string =

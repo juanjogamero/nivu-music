@@ -579,7 +579,9 @@ const server = http.createServer(async (req, res) => {
     if (kind === "check") return text(200, "ok");
     if (kind === "status") {
       const retryIn = Math.max(0, Math.ceil((userBlockedUntil - Date.now()) / 1000));
-      return text(200, JSON.stringify({ blocked: retryIn > 0, retryIn }));
+      const proxy = String(env.YTDLP_PROXY || "");
+      const exit = /tailscale/.test(proxy) ? "movil" : proxy ? "warp" : "directo";
+      return text(200, JSON.stringify({ blocked: retryIn > 0, retryIn, exit }));
     }
     if (!id) return text(404, "no encontrado");
     if (!ID_RE.test(id)) return text(400, "videoId no válido");

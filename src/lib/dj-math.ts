@@ -1,8 +1,5 @@
 export type MashupPresetId =
-  | "balanced"
-  | "vocalB_beatA"
-  | "vocalA_beatB"
-  | "dropReadyA";
+  "balanced" | "vocalB_beatA" | "vocalA_beatB" | "dropReadyA";
 
 export type DeckEqValues = {
   low: number;
@@ -91,7 +88,7 @@ export function crossfaderGains(crossfader: number): {
 export function eqKnobToDb(value: number): number {
   const v = clamp(value, 0, 1);
   if (v <= 0.5) {
-    return ((v / 0.5) - 1) * 26;
+    return (v / 0.5 - 1) * 26;
   }
   return ((v - 0.5) / 0.5) * 6;
 }

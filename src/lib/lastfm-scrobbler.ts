@@ -103,7 +103,9 @@ export function useLastfmScrobbler(): void {
       const dur = durationSeconds(s.duration);
       if (dur > 0 && dur < MIN_TRACK_SECONDS) return; // too short to scrobble
       const thresholdSec =
-        dur > 0 ? Math.min(dur / 2, SCROBBLE_CAP_SECONDS) : SCROBBLE_CAP_SECONDS;
+        dur > 0
+          ? Math.min(dur / 2, SCROBBLE_CAP_SECONDS)
+          : SCROBBLE_CAP_SECONDS;
       if (timing.playedMs / 1000 < thresholdSec) return;
 
       const key = useSettingsStore.getState().lastfmSessionKey;

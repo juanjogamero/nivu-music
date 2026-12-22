@@ -60,8 +60,16 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     date: "21 de diciembre de 2026",
     summary: "Presentamos NIVU Music",
     changes: [
-      { type: "new", title: "Una nueva identidad", text: "Interfaz renovada con navegación más clara y una presentación más cuidada." },
-      { type: "improved", title: "Tu música", text: "Conservamos las búsquedas, listas, biblioteca, cola y controles del reproductor original." },
+      {
+        type: "new",
+        title: "Una nueva identidad",
+        text: "Interfaz renovada con navegación más clara y una presentación más cuidada.",
+      },
+      {
+        type: "improved",
+        title: "Tu música",
+        text: "Conservamos las búsquedas, listas, biblioteca, cola y controles del reproductor original.",
+      },
     ],
   },
 ];

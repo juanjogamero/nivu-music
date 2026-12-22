@@ -33,9 +33,7 @@ export function usePlaybackNotifications(): void {
     if (!enabled || prev === videoId) return;
 
     const artists =
-      track?.artists?.map((a) => a.name).join(", ") ||
-      track?.subtitle ||
-      "";
+      track?.artists?.map((a) => a.name).join(", ") || track?.subtitle || "";
     invoke("notify_track", {
       title: track?.title ?? "Now playing",
       body: artists,

@@ -26,7 +26,9 @@ describe("cleanTrackTitle", () => {
   it("handles the CJK bracket families NFKC leaves alone", () => {
     // Measured: 【MV】 takes YOASOBI's アイドル from 20 hits to 0.
     expect(cleanTrackTitle("アイドル【MV】")).toBe("アイドル");
-    expect(cleanTrackTitle("アイドル（Official Music Video）")).toBe("アイドル");
+    expect(cleanTrackTitle("アイドル（Official Music Video）")).toBe(
+      "アイドル",
+    );
     expect(cleanTrackTitle("좋은 날「가사」")).toBe("좋은 날");
   });
 
@@ -126,7 +128,9 @@ describe("artistFromSubtitle", () => {
 
   it("returns undefined when the line holds no name at all", () => {
     // Better no artist than a decorated string no provider can match.
-    expect(artistFromSubtitle("Artist • 224M monthly audience")).toBeUndefined();
+    expect(
+      artistFromSubtitle("Artist • 224M monthly audience"),
+    ).toBeUndefined();
     expect(artistFromSubtitle("Song • 3:47")).toBeUndefined();
     expect(artistFromSubtitle(undefined)).toBeUndefined();
     expect(artistFromSubtitle("")).toBeUndefined();
@@ -162,7 +166,9 @@ describe("lyricsArtist", () => {
   });
 
   it("is undefined when neither source yields a name", () => {
-    expect(lyricsArtist({ subtitle: "Artist • 3M subscribers" })).toBeUndefined();
+    expect(
+      lyricsArtist({ subtitle: "Artist • 3M subscribers" }),
+    ).toBeUndefined();
     expect(lyricsArtist({})).toBeUndefined();
     expect(lyricsArtist(undefined)).toBeUndefined();
   });

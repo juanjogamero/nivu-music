@@ -13,7 +13,10 @@ import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
 import type { ShelfItem } from "@/lib/innertube/types";
 
 const subtitleOf = (item: ShelfItem) =>
-  item.subtitle ?? item.artists?.map((a) => a.name).join(", ") ?? item.album ?? "";
+  item.subtitle ??
+  item.artists?.map((a) => a.name).join(", ") ??
+  item.album ??
+  "";
 
 function RoundPlay({
   label,
@@ -37,8 +40,19 @@ function RoundPlay({
     }
   };
   return (
-    <button type="button" aria-label={label} className="sp-fab" onClick={(e) => void click(e)}>
-      {busy ? <Loader2 className="animate-spin" /> : playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+    <button
+      type="button"
+      aria-label={label}
+      className="sp-fab"
+      onClick={(e) => void click(e)}
+    >
+      {busy ? (
+        <Loader2 className="animate-spin" />
+      ) : playing ? (
+        <Pause fill="currentColor" />
+      ) : (
+        <Play fill="currentColor" />
+      )}
     </button>
   );
 }
@@ -50,7 +64,8 @@ function PlaylistPlay({ id, title }: { id: string; title: string }) {
       label={`Reproducir ${title}`}
       onPlay={async () => {
         try {
-          if (!(await playPlaylistNow(id, qc))) toast.error("Esta lista está vacía");
+          if (!(await playPlaylistNow(id, qc)))
+            toast.error("Esta lista está vacía");
         } catch (e) {
           toast.error(`No se pudo cargar la lista: ${String(e)}`);
         }
@@ -90,10 +105,20 @@ export function SpCard({ item }: { item: ShelfItem }) {
   if (item.kind === "artist") {
     return (
       <article className="sp-card is-artist">
-        <Link to="/artist/$id" params={{ id: item.id }} className="sp-card-art" activeProps={{ className: "" }}>
+        <Link
+          to="/artist/$id"
+          params={{ id: item.id }}
+          className="sp-card-art"
+          activeProps={{ className: "" }}
+        >
           {art}
         </Link>
-        <Link to="/artist/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
+        <Link
+          to="/artist/$id"
+          params={{ id: item.id }}
+          className="sp-card-title"
+          activeProps={{ className: "" }}
+        >
           {title}
         </Link>
         {subEl}
@@ -104,12 +129,21 @@ export function SpCard({ item }: { item: ShelfItem }) {
     return (
       <article className="sp-card">
         <div className="sp-card-art">
-          <Link to="/album/$id" params={{ id: item.id }} activeProps={{ className: "" }}>
+          <Link
+            to="/album/$id"
+            params={{ id: item.id }}
+            activeProps={{ className: "" }}
+          >
             {art}
           </Link>
           <AlbumPlay albumId={item.id} title={item.title} />
         </div>
-        <Link to="/album/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
+        <Link
+          to="/album/$id"
+          params={{ id: item.id }}
+          className="sp-card-title"
+          activeProps={{ className: "" }}
+        >
           {title}
         </Link>
         {subEl}
@@ -120,12 +154,21 @@ export function SpCard({ item }: { item: ShelfItem }) {
     return (
       <article className="sp-card">
         <div className="sp-card-art">
-          <Link to="/playlist/$id" params={{ id: item.id }} activeProps={{ className: "" }}>
+          <Link
+            to="/playlist/$id"
+            params={{ id: item.id }}
+            activeProps={{ className: "" }}
+          >
             {art}
           </Link>
           <PlaylistPlay id={item.id} title={item.title} />
         </div>
-        <Link to="/playlist/$id" params={{ id: item.id }} className="sp-card-title" activeProps={{ className: "" }}>
+        <Link
+          to="/playlist/$id"
+          params={{ id: item.id }}
+          className="sp-card-title"
+          activeProps={{ className: "" }}
+        >
           {title}
         </Link>
         {subEl}
@@ -147,13 +190,19 @@ export function SpCard({ item }: { item: ShelfItem }) {
         onTouchStart={() => warmOne(song)}
       >
         <div className="sp-card-art">
-          <button type="button" aria-label={`Reproducir ${song.title}`} onClick={play}>
+          <button
+            type="button"
+            aria-label={`Reproducir ${song.title}`}
+            onClick={play}
+          >
             {art}
           </button>
           <RoundPlay
             label={`${current && playing ? "Pausar" : "Reproducir"} ${song.title}`}
             playing={current && playing}
-            onPlay={() => (current ? usePlaybackStore.getState().toggle() : play())}
+            onPlay={() =>
+              current ? usePlaybackStore.getState().toggle() : play()
+            }
           />
         </div>
         <button type="button" className="sp-card-title" onClick={play}>

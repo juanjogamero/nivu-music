@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SlidersVertical } from "lucide-react";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { isAutoMix, setAutoMix } from "@/lib/auto-mix";
 import { useNpUi } from "@/lib/store/np-ui";
 import { LISTEN_MODES, useListenMode } from "@/lib/store/listen-mode";
 import {
@@ -84,6 +85,15 @@ export function SpAudio({ className = "" }: { className?: string }) {
 
             <div className="sp-audio-block">
               <label className="sp-audio-row">
+                <b>Mezcla automática (DJ)</b>
+                <input
+                  type="checkbox"
+                  checked={isAutoMix({ crossfadeSec: cf })}
+                  onChange={(e) => setAutoMix(e.target.checked)}
+                />
+              </label>
+              <small>Fundido largo entre canciones y volumen parejo.</small>
+              <label className="sp-audio-row">
                 <b>Fundido entre canciones</b>
                 <span>{cf === 0 ? "No" : `${cf} s`}</span>
               </label>
@@ -115,6 +125,16 @@ export function SpAudio({ className = "" }: { className?: string }) {
                   onChange={(e) => set.setEqEnabled(e.target.checked)}
                 />
               </label>
+              <button
+                type="button"
+                className="sp-audio-adv"
+                onClick={() => {
+                  set.setEqPreset("bass");
+                  set.setEqEnabled(true);
+                }}
+              >
+                Mejorar graves
+              </button>
               <div className={"sp-audio-chips" + (eqOn ? "" : " is-off")}>
                 {EQ_OPTIONS.map((o) => (
                   <button

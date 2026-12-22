@@ -61,6 +61,8 @@ export async function streamUrlFor(videoId: string): Promise<string> {
 export async function fetchStreamStatus(): Promise<{
   blocked: boolean;
   retryIn: number;
+  /** Por dónde sale el servidor a YouTube: tu móvil, WARP o directo (viejos servidores: undefined). */
+  exit?: "movil" | "warp" | "directo";
 } | null> {
   try {
     const base = await getStreamBaseUrl();
@@ -68,8 +70,16 @@ export async function fetchStreamStatus(): Promise<{
       signal: AbortSignal.timeout(4000),
     });
     if (!r.ok) return null;
-    const j = (await r.json()) as { blocked?: boolean; retryIn?: number };
-    return { blocked: !!j.blocked, retryIn: Number(j.retryIn ?? 0) };
+    const j = (await r.json()) as {
+      blocked?: boolean;
+      retryIn?: number;
+      exit?: "movil" | "warp" | "directo";
+    };
+    return {
+      blocked: !!j.blocked,
+      retryIn: Number(j.retryIn ?? 0),
+      exit: j.exit,
+    };
   } catch {
     return null;
   }

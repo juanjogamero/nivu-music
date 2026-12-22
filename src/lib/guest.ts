@@ -6,7 +6,9 @@ import type { User } from "firebase/auth";
  * recomendaciones en este dispositivo. Los nombres se configuran con
  * VITE_PROFILES="Juanjo,Raúl".
  */
-export const PROFILES: string[] = (import.meta.env.VITE_PROFILES || "Juanjo,Raúl")
+export const PROFILES: string[] = (
+  import.meta.env.VITE_PROFILES || "Juanjo,Raúl"
+)
   .split(",")
   .map((n: string) => n.trim())
   .filter(Boolean)
@@ -37,7 +39,8 @@ export function getProfile(): string | null {
     const name = window.localStorage.getItem(PROFILE_KEY);
     if (name && PROFILES.includes(name)) return name;
     // Instalaciones anteriores (invitado único): pasan al primer perfil.
-    if (window.localStorage.getItem(STORAGE_KEY) === "1") return PROFILES[0] ?? null;
+    if (window.localStorage.getItem(STORAGE_KEY) === "1")
+      return PROFILES[0] ?? null;
   } catch {
     /* sin almacenamiento */
   }

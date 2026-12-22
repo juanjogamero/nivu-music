@@ -32,7 +32,10 @@ function sample(url: string): Promise<string | null> {
         const d = ctx.getImageData(0, 0, 12, 12).data;
         // Media ponderada por saturación: evita que fondos grises o negros
         // apaguen el color protagonista de la portada.
-        let r = 0, g = 0, b = 0, w = 0;
+        let r = 0,
+          g = 0,
+          b = 0,
+          w = 0;
         for (let i = 0; i < d.length; i += 4) {
           const mx = Math.max(d[i], d[i + 1], d[i + 2]);
           const mn = Math.min(d[i], d[i + 1], d[i + 2]);
@@ -80,7 +83,9 @@ export function useArtColor(url: string | undefined, seed = ""): string {
 }
 
 /** La miniatura más grande de una lista de YouTube. */
-export function bestThumb(thumbs: { url: string; width?: number }[] | undefined): string | undefined {
+export function bestThumb(
+  thumbs: { url: string; width?: number }[] | undefined,
+): string | undefined {
   if (!thumbs?.length) return undefined;
   return [...thumbs].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0].url;
 }

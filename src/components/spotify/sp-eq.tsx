@@ -9,6 +9,9 @@ import {
   type EqPreset,
 } from "@/lib/store/playback-settings";
 import { useNpUi } from "@/lib/store/np-ui";
+import { useEqByTrack } from "@/lib/store/eq-by-track";
+import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
+import { toast } from "sonner";
 
 const PRESETS: { id: EqPreset; label: string }[] = [
   { id: "flat", label: "Plano" },
@@ -131,6 +134,11 @@ export function SpEqDialog() {
   const custom = usePlaybackSettings((s) => s.eqCustomGains);
   const norm = usePlaybackSettings((s) => s.normalizeVolume);
   const st = usePlaybackSettings.getState();
+  const track = usePlaybackStore(currentTrack);
+  const savedForTrack = useEqByTrack((s) =>
+    track ? s.byId[track.videoId] : undefined,
+  );
+  const eqStore = useEqByTrack.getState();
   const gains = eqGains({ eqPreset: preset, eqCustomGains: custom });
 
   useEffect(() => {
@@ -195,6 +203,37 @@ export function SpEqDialog() {
           {preset === "custom" && (
             <button type="button" className={enabled ? "is-on" : ""}>
               Personalizado
+            </button>
+          )}
+        </div>
+
+        <div className="eq-quick">
+          <button
+            type="button"
+            onClick={() => {
+              st.setEqPreset("bass");
+              st.setEqEnabled(true);
+            }}
+          >
+            Mejorar graves
+          </button>
+          {track && (
+            <button
+              type="button"
+              className={savedForTrack ? "is-on" : ""}
+              onClick={() => {
+                if (savedForTrack) {
+                  eqStore.forget(track.videoId);
+                  toast.message("Esta canción vuelve al ecualizador general");
+                } else {
+                  eqStore.save(track.videoId, [...gains]);
+                  toast.success("Ecualizador guardado para esta canción");
+                }
+              }}
+            >
+              {savedForTrack
+                ? "Olvidar ajuste de esta canción"
+                : "Guardar para esta canción"}
             </button>
           )}
         </div>

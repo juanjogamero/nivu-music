@@ -131,7 +131,9 @@ class DjAudioController {
         channelGain,
         crossfadeGain,
         analyser,
-        analyserData: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount)),
+        analyserData: new Uint8Array(
+          new ArrayBuffer(analyser.frequencyBinCount),
+        ),
       };
     };
 
@@ -164,7 +166,10 @@ class DjAudioController {
             const norm = (nodes.analyserData[i] - 128) / 128;
             sumSq += norm * norm;
           }
-          const rms = Math.min(1, Math.sqrt(sumSq / nodes.analyserData.length) * 2.4);
+          const rms = Math.min(
+            1,
+            Math.sqrt(sumSq / nodes.analyserData.length) * 2.4,
+          );
           if (Math.abs(rms - d.level) > 0.015) {
             st.setDeckLevel(id, rms);
           }
@@ -331,7 +336,9 @@ class DjAudioController {
 
   setCueHere(deckId: DeckId): void {
     const nodes = this.decks?.[deckId];
-    const pos = nodes ? nodes.el.currentTime : useDjStore.getState().decks[deckId].position;
+    const pos = nodes
+      ? nodes.el.currentTime
+      : useDjStore.getState().decks[deckId].position;
     useDjStore.getState().setDeckCuePoint(deckId, pos);
   }
 

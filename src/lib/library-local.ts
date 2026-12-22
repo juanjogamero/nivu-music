@@ -1,8 +1,5 @@
 export type SyncStatus =
-  | "pending_create"
-  | "pending_update"
-  | "pending_delete"
-  | "synced";
+  "pending_create" | "pending_update" | "pending_delete" | "synced";
 
 export interface LocalTrack {
   id: string;

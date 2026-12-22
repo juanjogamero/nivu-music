@@ -6,6 +6,7 @@ import path from "node:path";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
+const BUILD_ID = String(Date.now());
 
 // https://vite.dev/config/
 export default defineConfig(async () => ({
@@ -18,7 +19,20 @@ export default defineConfig(async () => ({
     }),
     react(),
     tailwindcss(),
+    {
+      // Publica /version.json con el identificador de esta compilación (aviso de «versión nueva»).
+      name: "nivu-version",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "version.json",
+          source: JSON.stringify({ id: BUILD_ID }),
+        });
+      },
+    },
   ],
+
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
 
   resolve: {
     alias: {

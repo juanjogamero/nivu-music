@@ -22,10 +22,9 @@ export function SpLyricsButton() {
   );
 }
 
-/** Letra de la canción: la línea que suena va resaltada y al tocar una se salta a ella. */
-export function LyricsPanel({ track }: { track: QueueTrack }) {
+/** Letra de la canción y línea que suena ahora. */
+export function useTrackLyrics(track: QueueTrack) {
   const position = usePlaybackStore((s) => s.position);
-  const seek = usePlaybackStore((s) => s.seek);
   const { data, isLoading } = useQuery({
     queryKey: ["lyrics", track.videoId],
     queryFn: () => fetchLyrics(track),
@@ -36,6 +35,19 @@ export function LyricsPanel({ track }: { track: QueueTrack }) {
     () => (data?.synced ? activeLine(data.lines, position) : -1),
     [data, position],
   );
+  return { data, isLoading, idx };
+}
+
+/** Letra de la canción: la línea que suena va resaltada y al tocar una se salta a ella. */
+export function LyricsPanel({
+  track,
+  big = false,
+}: {
+  track: QueueTrack;
+  big?: boolean;
+}) {
+  const seek = usePlaybackStore((s) => s.seek);
+  const { data, isLoading, idx } = useTrackLyrics(track);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (idx < 0) return;
@@ -50,7 +62,7 @@ export function LyricsPanel({ track }: { track: QueueTrack }) {
     );
   return (
     <>
-      <div className="nv-lyrics" ref={listRef}>
+      <div className={"nv-lyrics" + (big ? " is-big" : "")} ref={listRef}>
         {data.lines.map((l, i) => (
           <p
             key={i}

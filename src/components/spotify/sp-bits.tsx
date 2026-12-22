@@ -43,6 +43,16 @@ export function SpBrand({ compact = false }: { compact?: boolean }) {
 }
 
 /** Portada vacía con icono (playlists sin canciones, Me gusta…). */
-export function SpTile({ kind, children }: { kind?: "liked" | "plain"; children?: React.ReactNode }) {
-  return <span className={"sp-tile" + (kind === "liked" ? " is-liked" : "")}>{children}</span>;
+export function SpTile({
+  kind,
+  children,
+}: {
+  kind?: "liked" | "plain";
+  children?: React.ReactNode;
+}) {
+  return (
+    <span className={"sp-tile" + (kind === "liked" ? " is-liked" : "")}>
+      {children}
+    </span>
+  );
 }

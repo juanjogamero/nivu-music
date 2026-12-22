@@ -45,7 +45,9 @@ export async function toggleDisliked({
   }
   if (wasLiked) {
     if (!removeLiked) {
-      throw new Error("Falta la operación para quitar la canción de favoritos.");
+      throw new Error(
+        "Falta la operación para quitar la canción de favoritos.",
+      );
     }
     await removeLiked();
     syncLastfmLove(track, false);

@@ -132,7 +132,11 @@ function getDeletedAt(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function entityId(type: "album" | "artist" | "playlist", data: Record<string, unknown>, docId: string): string {
+function entityId(
+  type: "album" | "artist" | "playlist",
+  data: Record<string, unknown>,
+  docId: string,
+): string {
   if (typeof data.entityId === "string") return data.entityId;
   return decodeEntityDocumentId(type, docId);
 }
@@ -176,8 +180,10 @@ export async function readLocalLibrary(): Promise<UserLibrary> {
   const artists: SavedArtist[] = [];
   const playlists: SavedPlaylist[] = [];
   for (const entity of entities) {
-    if (entity.entityType === "album") albums.push(entity.payload as SavedAlbum);
-    if (entity.entityType === "artist") artists.push(entity.payload as SavedArtist);
+    if (entity.entityType === "album")
+      albums.push(entity.payload as SavedAlbum);
+    if (entity.entityType === "artist")
+      artists.push(entity.payload as SavedArtist);
     if (entity.entityType === "playlist") {
       playlists.push({
         ...(entity.payload as Omit<SavedPlaylist, "songs">),
@@ -212,12 +218,15 @@ export async function readLocalLibrary(): Promise<UserLibrary> {
 async function importModernLibrary(
   docs: Array<{ id: string; data: Record<string, unknown> }>,
 ): Promise<void> {
-  const playlists = new Map<string, {
-    payload: Omit<SavedPlaylist, "songs">;
-    updatedAt: number;
-    deletedAt: number | null;
-    tracks: SavedPlaylistSong[];
-  }>();
+  const playlists = new Map<
+    string,
+    {
+      payload: Omit<SavedPlaylist, "songs">;
+      updatedAt: number;
+      deletedAt: number | null;
+      tracks: SavedPlaylistSong[];
+    }
+  >();
   const playlistTombstones: Array<{
     playlistId: string;
     trackId: string;
@@ -248,7 +257,8 @@ async function importModernLibrary(
         thumbnailUrl:
           typeof data.thumbnailUrl === "string" ? data.thumbnailUrl : null,
         isLiked: data.isLiked,
-        playlistId: typeof data.playlistId === "string" ? data.playlistId : null,
+        playlistId:
+          typeof data.playlistId === "string" ? data.playlistId : null,
         lastPlayedAt:
           typeof data.lastPlayedAt === "number" ? data.lastPlayedAt : null,
         updatedAt,
@@ -272,7 +282,8 @@ async function importModernLibrary(
           ? data.payload
           : Object.fromEntries(
               Object.entries(data).filter(
-                ([key]) => !["type", "entityId", "updatedAt", "deletedAt"].includes(key),
+                ([key]) =>
+                  !["type", "entityId", "updatedAt", "deletedAt"].includes(key),
               ),
             );
       await invoke("library_upsert_entity", {
@@ -297,12 +308,13 @@ async function importModernLibrary(
       }
       const payload =
         typeof data.payload === "object" && data.payload !== null
-          ? data.payload as Omit<SavedPlaylist, "songs">
-          : Object.fromEntries(
+          ? (data.payload as Omit<SavedPlaylist, "songs">)
+          : (Object.fromEntries(
               Object.entries(data).filter(
-                ([key]) => !["type", "entityId", "updatedAt", "deletedAt"].includes(key),
+                ([key]) =>
+                  !["type", "entityId", "updatedAt", "deletedAt"].includes(key),
               ),
-            ) as Omit<SavedPlaylist, "songs">;
+            ) as Omit<SavedPlaylist, "songs">);
       playlists.set(idValue, {
         payload,
         updatedAt,
@@ -373,7 +385,8 @@ export async function hydrateLibraryFromFirestore(
   db: Firestore,
   uid: string,
 ): Promise<UserLibrary> {
-  if (!uid) throw new Error("Se requiere una sesión para cargar la biblioteca.");
+  if (!uid)
+    throw new Error("Se requiere una sesión para cargar la biblioteca.");
   const snapshot = await getDocs(collection(db, "users", uid, "library"));
   const modernDocs = snapshot.docs.map((document) => ({
     id: document.id,
@@ -385,9 +398,7 @@ export async function hydrateLibraryFromFirestore(
   return localLibrary;
 }
 
-async function commitWithRetry(
-  commit: () => Promise<void>,
-): Promise<void> {
+async function commitWithRetry(commit: () => Promise<void>): Promise<void> {
   const retryableCodes = new Set([
     "aborted",
     "deadline-exceeded",
@@ -538,7 +549,11 @@ export async function syncLibraryToFirestore(
 
     const libraryCollection = collection(db, "users", uid, "library");
     let uploaded = 0;
-    for (let offset = 0; offset < records.length; offset += FIRESTORE_BATCH_LIMIT) {
+    for (
+      let offset = 0;
+      offset < records.length;
+      offset += FIRESTORE_BATCH_LIMIT
+    ) {
       const chunk = records.slice(offset, offset + FIRESTORE_BATCH_LIMIT);
       await commitWithRetry(async () => {
         const batch = writeBatch(db);

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Activity,
   ArrowDownToLine,
   UsersRound,
   BarChart3,
@@ -40,6 +41,7 @@ const TAB_TITLES: Record<string, string> = {
   "/dj": "Mini DJ",
   "/stats": "Tu resumen",
   "/downloads": "Descargas",
+  "/status": "Estado del servidor",
   "/collab": "Listas colaborativas",
   "/charts": "Listas",
   "/moods": "Géneros y estados de ánimo",
@@ -156,7 +158,20 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
               role="menuitem"
               onClick={() => {
                 setOpen(false);
-                void router.navigate({ to: "/collab", search: { id: undefined } });
+                void router.navigate({ to: "/status" });
+              }}
+            >
+              <Activity /> Estado del servidor
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void router.navigate({
+                  to: "/collab",
+                  search: { id: undefined },
+                });
               }}
             >
               <UsersRound /> Listas colaborativas

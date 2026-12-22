@@ -3,10 +3,7 @@ import type { ShelfItem } from "@/lib/innertube/types";
 import { invoke, WEB_AUDIO } from "@/lib/platform";
 import { getStreamBaseUrl } from "@/lib/stream";
 import { usePlaybackStore } from "@/lib/store/playback";
-import {
-  resolveStreamId,
-  useTrackSourceStore,
-} from "@/lib/store/track-source";
+import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 
 /** Cuántas canciones siguientes se piden por adelantado al servidor de audio. */
 const AHEAD = 2;
@@ -21,9 +18,12 @@ async function ask(videoId: string, urgent = true) {
   if (asked.size > 200) asked.delete(asked.values().next().value as string);
   try {
     const base = await getStreamBaseUrl();
-    await fetch(`${base}/prefetch/${encodeURIComponent(videoId)}${urgent ? "?p=1" : ""}`, {
-      cache: "no-store",
-    });
+    await fetch(
+      `${base}/prefetch/${encodeURIComponent(videoId)}${urgent ? "?p=1" : ""}`,
+      {
+        cache: "no-store",
+      },
+    );
   } catch {
     asked.delete(videoId); // se reintentará en el próximo cambio
   }
@@ -74,7 +74,11 @@ export function usePrefetchNext() {
       }, DELAY_MS);
     };
     const unsub = usePlaybackStore.subscribe((s, prev) => {
-      if (s.index !== prev.index || s.queue !== prev.queue || s.playing !== prev.playing) {
+      if (
+        s.index !== prev.index ||
+        s.queue !== prev.queue ||
+        s.playing !== prev.playing
+      ) {
         schedule();
       }
     });
@@ -99,14 +103,24 @@ export function useWarmLibrary(uid: string | undefined) {
       try {
         const bySource = useTrackSourceStore.getState().byVideoId;
         const [all, liked] = await Promise.all([
-          invoke<{ items: Played[] }>("library_list", { limit: 100000, cursor: null, likedOnly: false }),
-          invoke<{ items: Played[] }>("library_list", { limit: 100000, cursor: null, likedOnly: true }),
+          invoke<{ items: Played[] }>("library_list", {
+            limit: 100000,
+            cursor: null,
+            likedOnly: false,
+          }),
+          invoke<{ items: Played[] }>("library_list", {
+            limit: 100000,
+            cursor: null,
+            likedOnly: true,
+          }),
         ]);
         const recent = all.items
           .filter((t) => t.lastPlayedAt)
           .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
           .slice(0, 15);
-        const ids = [...recent, ...liked.items.slice(0, 30)].map((t) => resolveStreamId(t.id, bySource));
+        const ids = [...recent, ...liked.items.slice(0, 30)].map((t) =>
+          resolveStreamId(t.id, bySource),
+        );
         for (const id of [...new Set(ids)]) void ask(id, false);
       } catch {
         /* sin biblioteca todavía: nada que precargar */

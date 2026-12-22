@@ -21,7 +21,8 @@ function parse(raw: string | null): Stored | null {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw) as Partial<Stored>;
-    if (typeof v.session !== "string" || typeof v.expires !== "number") return null;
+    if (typeof v.session !== "string" || typeof v.expires !== "number")
+      return null;
     if (v.expires * 1000 <= Date.now()) return null;
     return { session: v.session, expires: v.expires };
   } catch {
@@ -62,13 +63,21 @@ export async function accessLogin(password: string): Promise<void> {
       body: JSON.stringify({ password }),
     });
   } catch {
-    throw new AccessError("No se pudo conectar con el servidor. Revisa tu conexión.");
+    throw new AccessError(
+      "No se pudo conectar con el servidor. Revisa tu conexión.",
+    );
   }
   if (res.status === 401) throw new AccessError("Contraseña incorrecta.");
-  if (res.status === 429) throw new AccessError("Demasiados intentos. Espera unos minutos.");
-  if (!res.ok) throw new AccessError(`El servidor respondió con el error ${res.status}.`);
+  if (res.status === 429)
+    throw new AccessError("Demasiados intentos. Espera unos minutos.");
+  if (!res.ok)
+    throw new AccessError(`El servidor respondió con el error ${res.status}.`);
   const data = (await res.json().catch(() => null)) as Partial<Stored> | null;
-  if (!data || typeof data.session !== "string" || typeof data.expires !== "number") {
+  if (
+    !data ||
+    typeof data.session !== "string" ||
+    typeof data.expires !== "number"
+  ) {
     throw new AccessError("Respuesta inesperada del servidor.");
   }
   write({ session: data.session, expires: data.expires });

@@ -50,7 +50,10 @@ describe("What's New", () => {
 
   it("is ordered newest first, since the dialog renders it as a timeline", () => {
     const rank = (v: string) =>
-      v.split(".").map(Number).reduce((a, n) => a * 1000 + n, 0);
+      v
+        .split(".")
+        .map(Number)
+        .reduce((a, n) => a * 1000 + n, 0);
     for (let i = 1; i < WHATS_NEW.length; i++) {
       expect(
         rank(WHATS_NEW[i - 1].version),
@@ -80,12 +83,24 @@ describe("What's New", () => {
 
   it("gives every change a type, a title and some detail", () => {
     for (const entry of WHATS_NEW) {
-      expect(entry.changes.length, `${entry.version} has no changes`).toBeGreaterThan(0);
+      expect(
+        entry.changes.length,
+        `${entry.version} has no changes`,
+      ).toBeGreaterThan(0);
       for (const c of entry.changes) {
         expect(["new", "improved", "fixed"]).toContain(c.type);
-        expect(c.title.trim().length, `${entry.version}: empty title`).toBeGreaterThan(0);
-        expect(c.text.trim().length, `${entry.version}: "${c.title}" has no detail`).toBeGreaterThan(20);
-        expect(c.title.trim().endsWith("."), `${entry.version}: "${c.title}" ends with a period`).toBe(false);
+        expect(
+          c.title.trim().length,
+          `${entry.version}: empty title`,
+        ).toBeGreaterThan(0);
+        expect(
+          c.text.trim().length,
+          `${entry.version}: "${c.title}" has no detail`,
+        ).toBeGreaterThan(20);
+        expect(
+          c.title.trim().endsWith("."),
+          `${entry.version}: "${c.title}" ends with a period`,
+        ).toBe(false);
       }
     }
   });
