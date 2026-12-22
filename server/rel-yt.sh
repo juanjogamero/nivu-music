@@ -4,8 +4,8 @@
 BIN="${YTDLP_BIN:-/opt/ytdlp/yt-dlp}"
 IDS=(tQSWfFkfcfw -YizWKkWUFU 4hUrUdimGzY k6_LhCz0Uyw 8CHle41hu8U hm9BxFHIytA iYhCQxOBQlo tp1UaP1fcqM)
 POT=(--extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416)
-PX=(--proxy socks5://warp:1080)
-echo "salida WARP: $(curl -s --socks5-hostname warp:1080 https://cloudflare.com/cdn-cgi/trace | grep -E '^(colo|loc|warp)=' | tr '\n' ' ')"
+PX=(--proxy "${YTDLP_PROXY:-socks5://warp:1080}")
+echo "salida WARP: $(curl -s --socks5-hostname "$(echo "${YTDLP_PROXY:-socks5://warp:1080}" | sed "s#.*://##")" https://cloudflare.com/cdn-cgi/trace | grep -E '^(colo|loc|warp)=' | tr '\n' ' ')"
 run() { # etiqueta, args de cliente...
   lab="$1"; shift; ok=0; tot=0; sum=0; errs=""
   for id in "${IDS[@]}"; do

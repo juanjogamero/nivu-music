@@ -4,7 +4,7 @@
 # Solo imprime fases > 300 ms y el tiempo real/usuario/sistema. Sin cookies ni URLs firmadas.
 BIN="${YTDLP_BIN:-/opt/ytdlp/yt-dlp}"
 IDS=("$@"); [ ${#IDS[@]} -eq 0 ] && IDS=(tQSWfFkfcfw -YizWKkWUFU)
-ARGS=(--js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy socks5://warp:1080 --extractor-args "youtube:player_client=tv_downgraded" -f bestaudio -g -v)
+ARGS=(--js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy ${YTDLP_PROXY:-socks5://warp:1080} --extractor-args "youtube:player_client=tv_downgraded" -f bestaudio -g -v)
 for id in "${IDS[@]}"; do
   echo "=== $id ==="
   TIMEFORMAT="TOTAL real=%Rs usuario=%Us sistema=%Ss"

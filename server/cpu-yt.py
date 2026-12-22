@@ -5,7 +5,7 @@ ID = sys.argv[1] if len(sys.argv) > 1 else "tQSWfFkfcfw"
 BIN = os.environ.get("YTDLP_BIN", "/opt/ytdlp/yt-dlp")
 JSRT = os.environ.get("JSRT", "node")
 cmd = [BIN, "--js-runtimes", JSRT, "--extractor-args", "youtubepot-bgutilhttp:base_url=http://bgutil:4416",
-       "--proxy", "socks5://warp:1080", "--extractor-args", "youtube:player_client=tv_simply",
+       "--proxy", os.environ.get("YTDLP_PROXY", "socks5://warp:1080"), "--extractor-args", "youtube:player_client=tv_simply",
        "-f", "bestaudio", "-g", "-v", f"https://www.youtube.com/watch?v={ID}"]
 TICK = os.sysconf("SC_CLK_TCK")
 def procs():

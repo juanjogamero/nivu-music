@@ -5,7 +5,7 @@ BIN="${YTDLP_BIN:-/opt/ytdlp/yt-dlp}"
 ID="${1:-tQSWfFkfcfw}"
 URL="https://www.youtube.com/watch?v=$ID"
 POT=(--extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416)
-PX=(--proxy socks5://warp:1080)
+PX=(--proxy "${YTDLP_PROXY:-socks5://warp:1080}")
 TV=(--extractor-args "youtube:player_client=tv_downgraded")
 TIMEFORMAT="real=%Rs usuario=%Us"
 t() { # nombre, args...

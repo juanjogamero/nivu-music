@@ -8,6 +8,7 @@ services:
   # Salida de yt-dlp por Cloudflare WARP (gratis): YouTube bloquea la IP del VPS (OVH) con
   # "confirma que no eres un bot" incluso sin cookies. Solo lo ve nivu-audio (warp:1080).
   warp:
+    profiles: ["warp"]   # opcional: COMPOSE_PROFILES=warp (hoy YouTube bloquea sus IPs)
     image: caomingjun/warp
     restart: unless-stopped
     device_cgroup_rules:
@@ -24,20 +25,43 @@ services:
     volumes:
       - warp-data:/var/lib/cloudflare-warp
 
+  # Salida de yt-dlp por la IP de tu casa: un móvil Android con Tailscale hace de «exit node».
+  # Activar con COMPOSE_PROFILES=home y estas variables en .env (ver README):
+  #   TS_AUTHKEY (clave de Tailscale, secreta), TS_EXIT_NODE (nombre o IP 100.x del móvil)
+  #   YTDLP_PROXY=socks5://tailscale:1055
+  tailscale:
+    profiles: ["home"]
+    image: tailscale/tailscale:latest
+    hostname: nivu-vps
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: nivu-vps
+      TS_USERSPACE: "false"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKS5_SERVER: ":1055"
+      TS_EXTRA_ARGS: --exit-node=${TS_EXIT_NODE:-} --exit-node-allow-lan-access
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+
   nivu-audio:
     build: .
     depends_on:
       - bgutil
-      - warp
     restart: unless-stopped
     environment:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
       SESSION_DAYS: ${SESSION_DAYS:-90}
-      YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy socks5://warp:1080}
+      YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy ${YTDLP_PROXY:-socks5://warp:1080}}
       CACHE_MAX_MB: ${CACHE_MAX_MB:-6144}
       CACHE_TTL_MIN: ${CACHE_TTL_MIN:-43200}
+      YTDLP_PROXY: ${YTDLP_PROXY:-socks5://warp:1080}   # lo usan los scripts de diagnóstico
       YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
     ports:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
@@ -47,6 +71,7 @@ services:
       - ytdlp-cache:/home/node/.cache       # caché de yt-dlp (firmas de YouTube): sobrevive a reinicios
 
 volumes:
+  tailscale-state:
   warp-data:
   ytdlp-cache:
   audio-cache:

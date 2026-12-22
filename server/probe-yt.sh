@@ -6,7 +6,7 @@ ID="${1:-tQSWfFkfcfw}"
 BIN="${YTDLP_BIN:-/opt/ytdlp/yt-dlp}"
 POT="--extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416"
 PX=""
-PX="--proxy ${PROBE_PROXY:-socks5://warp:1080}"
+PX="--proxy ${PROBE_PROXY:-${YTDLP_PROXY:-socks5://warp:1080}}"
 CK=""
 if [ -s "${YTDLP_COOKIES:-/run/cookies.txt}" ]; then
   cp "${YTDLP_COOKIES:-/run/cookies.txt}" /tmp/ck.txt && CK="--cookies /tmp/ck.txt"
