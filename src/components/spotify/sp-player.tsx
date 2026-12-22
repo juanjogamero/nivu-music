@@ -308,6 +308,7 @@ function MiniPlayer({ track }: { track: QueueTrack }) {
         className="sp-mini-main"
         onClick={() => openFullscreen()}
         aria-label={`Abrir ${track.title}`}
+        key={track.videoId}
       >
         <Thumbnail
           thumbnails={track.thumbnails}

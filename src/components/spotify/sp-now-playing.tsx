@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import {
   ChevronDown,
@@ -73,14 +73,70 @@ export function SpNowPlaying() {
     setOpen(false);
   }, [path, setOpen]);
 
-  if (!open || !track) return null;
+  // Cierre animado: se mantiene montado el tiempo de la animación de salida.
+  const [render, setRender] = useState(open);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setRender(true);
+      setClosing(false);
+      return;
+    }
+    if (!render) return;
+    setClosing(true);
+    const id = setTimeout(() => {
+      setRender(false);
+      setClosing(false);
+    }, 260);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Deslizar hacia abajo para cerrar (solo desde arriba del todo y fuera de los deslizadores).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const el = rootRef.current;
+    if (!el || el.scrollTop > 0 || queue) return;
+    if ((e.target as HTMLElement).closest('[role="slider"],input')) return;
+    drag.current = { y: e.touches[0].clientY, dy: 0 };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current;
+    const el = rootRef.current;
+    if (!d || !el) return;
+    d.dy = Math.max(0, e.touches[0].clientY - d.y);
+    el.style.transition = "none";
+    el.style.transform = `translateY(${d.dy}px)`;
+    el.style.opacity = String(1 - Math.min(0.5, d.dy / 600));
+  };
+  const onTouchEnd = () => {
+    const d = drag.current;
+    const el = rootRef.current;
+    drag.current = null;
+    if (!d || !el) return;
+    el.style.transition = "";
+    if (d.dy > 110) {
+      setOpen(false);
+    } else {
+      el.style.transform = "";
+      el.style.opacity = "";
+    }
+  };
+
+  if (!render || !track) return null;
   const liked = getSavedSongIdsSet(songs).has(track.videoId);
   const shown = scrub ?? position;
   const loading = status === "loading" && playing;
 
   return (
     <div
-      className="sp-np"
+      ref={rootRef}
+      className={"sp-np" + (closing ? " is-closing" : "")}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchEnd}
       role="dialog"
       aria-modal="true"
       aria-label={`Reproduciendo ${track.title}`}

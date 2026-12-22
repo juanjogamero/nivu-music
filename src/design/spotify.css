@@ -1980,7 +1980,14 @@
   color: #fff;
   font-family: var(--sp-font);
   overflow-y: auto;
-  animation: sp-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sp-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.6, 1), opacity 0.26s ease;
+  will-change: transform;
+}
+.sp-np.is-closing {
+  transform: translateY(100%);
+  opacity: 0.4;
+  pointer-events: none;
 }
 @keyframes sp-up {
   from {
@@ -2360,6 +2367,76 @@
 /* Panel de reproducción a pantalla completa (móvil) */
 .sp-np {
   animation-duration: 0.3s;
+}
+
+/* ===== Móvil: movimiento más perceptible (sigue siendo sutil) ===== */
+@keyframes sp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes sp-tab-pop {
+  40% {
+    transform: scale(1.18);
+  }
+}
+@keyframes sp-track-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@media (max-width: 767px) {
+  .sp {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp-page {
+    animation: sp-rise 0.36s var(--sp-ease) both;
+  }
+  /* Entrada escalonada de las secciones y accesos rápidos */
+  .sp-page section,
+  .sp-quick-item,
+  .sp-libpage > * {
+    animation: sp-rise 0.42s var(--sp-ease) both;
+  }
+  .sp-page section:nth-of-type(1),
+  .sp-quick-item:nth-child(-n + 2) { animation-delay: 0.04s; }
+  .sp-page section:nth-of-type(2),
+  .sp-quick-item:nth-child(n + 3):nth-child(-n + 4) { animation-delay: 0.09s; }
+  .sp-page section:nth-of-type(3),
+  .sp-quick-item:nth-child(n + 5):nth-child(-n + 6) { animation-delay: 0.14s; }
+  .sp-page section:nth-of-type(4),
+  .sp-quick-item:nth-child(n + 7) { animation-delay: 0.19s; }
+  .sp-page section:nth-of-type(n + 5) { animation-delay: 0.24s; }
+
+  /* Pestañas: el icono activo «salta» un poco al cambiar */
+  .sp-tabs a.is-on svg {
+    animation: sp-tab-pop 0.3s var(--sp-ease);
+  }
+  /* Mini-reproductor: portada y título entran al cambiar de canción */
+  .sp-mini-main {
+    animation: sp-track-in 0.32s var(--sp-ease) both;
+  }
+  .sp-mini-bar i {
+    transition: width 0.4s linear;
+  }
+  /* Respuesta al tocar filas y tarjetas */
+  .sp-card,
+  .sp-quick-item,
+  .sp-mini-main,
+  .sp-lib-row {
+    transition: transform 0.14s var(--sp-ease), background-color 0.14s var(--sp-ease);
+  }
+  .sp-card:active,
+  .sp-quick-item:active,
+  .sp-lib-row:active {
+    transform: scale(0.97);
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+  .sp-sheet-scrim {
+    animation: sp-fade 0.25s ease both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { useEffect, type ReactNode, type RefObject } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { SpHeader, SpMobileTop } from "@/components/spotify/sp-header";
 import { SpLibrary } from "@/components/spotify/sp-library";
@@ -40,6 +40,12 @@ export function SpScroller({
   mainRef: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
+  // iOS Safari solo aplica :active si hay algún listener táctil en el documento.
+  useEffect(() => {
+    const noop = () => {};
+    document.addEventListener("touchstart", noop, { passive: true });
+    return () => document.removeEventListener("touchstart", noop);
+  }, []);
   const hasHero = useEntityHeaderStore((s) => s.config !== null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
