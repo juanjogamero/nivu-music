@@ -97,15 +97,52 @@ const FAST_COOLDOWN_MS = Number(env.FAST_COOLDOWN_MIN || 10) * 60_000;
 let fastBadUntil = 0;
 const prefetchQueue = [];
 const prefetching = new Set();
+// Ritmo: una precarga nueva como mucho cada PREFETCH_GAP_MS (muchas extracciones seguidas desde
+// una sola IP parecen un bot). Y si YouTube empieza a bloquear (403 / "no eres un bot"), las
+// precargas se pausan unos minutos; las canciones que pide el usuario nunca se frenan.
+const PREFETCH_GAP_MS = Number(env.PREFETCH_GAP_MS ?? 6000);
+const PREFETCH_PAUSE_MS = Number(env.PREFETCH_PAUSE_MIN || 10) * 60_000;
+let nextPrefetchAt = 0;
+let prefetchPausedUntil = 0;
+let pumpTimer = null;
+const blockHits = [];
+function noteBlock() {
+  const now = Date.now();
+  blockHits.push(now);
+  while (blockHits.length && now - blockHits[0] > 120_000) blockHits.shift();
+  if (blockHits.length >= 3 && now >= prefetchPausedUntil) {
+    prefetchPausedUntil = now + PREFETCH_PAUSE_MS;
+    console.error(`[stream] YouTube está bloqueando (${blockHits.length} avisos en 2 min): precargas en pausa ${PREFETCH_PAUSE_MS / 60000} min`);
+  }
+}
 function pumpPrefetch() {
+  const now = Date.now();
+  const wait = Math.max(prefetchPausedUntil, nextPrefetchAt) - now;
+  if (wait > 0) {
+    if (prefetchQueue.length && !pumpTimer) {
+      pumpTimer = setTimeout(() => {
+        pumpTimer = null;
+        pumpPrefetch();
+      }, wait + 5);
+    }
+    return;
+  }
   while (prefetchQueue.length && prefetching.size < PREFETCH_CONC && inflight.size === prefetching.size) {
     const id = prefetchQueue.shift();
     if (fs.existsSync(filePath(id)) || inflight.has(id)) continue;
     prefetching.add(id);
+    nextPrefetchAt = Date.now() + PREFETCH_GAP_MS;
     void download(id, true).finally(() => {
       prefetching.delete(id);
       pumpPrefetch();
     });
+    if (PREFETCH_GAP_MS > 0) break; // el siguiente espera su turno
+  }
+  if (prefetchQueue.length && PREFETCH_GAP_MS > 0 && !pumpTimer) {
+    pumpTimer = setTimeout(() => {
+      pumpTimer = null;
+      pumpPrefetch();
+    }, PREFETCH_GAP_MS + 5);
   }
 }
 
@@ -154,9 +191,14 @@ function download(id, low = false) {
           const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id}`];
           // Las precargas van con la prioridad más baja (nice 19): si el usuario pide una
           // canción mientras hay precargas, su extracción se queda con casi toda la CPU.
+          const stdio = ["ignore", "pipe", "pipe"];
           const child = entry.low
-            ? spawn("nice", ["-n", "19", YTDLP, ...args], { stdio: ["ignore", "pipe", "inherit"] })
-            : spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
+            ? spawn("nice", ["-n", "19", YTDLP, ...args], { stdio })
+            : spawn(YTDLP, args, { stdio });
+          child.stderr.on("data", (chunk) => {
+            process.stderr.write(chunk);
+            if (/HTTP Error 403|not a bot|Sign in to confirm/i.test(chunk.toString("utf8"))) noteBlock();
+          });
           let outBuf = "";
           child.stdout.on("data", (chunk) => {
             outBuf += chunk.toString("utf8");

@@ -113,3 +113,41 @@ test("si falla el modo rápido se reintenta en modo normal y después se salta u
   assert.equal(fast("retryme_001"), 0, "la segunda se salta el modo rápido");
   assert.equal(all("retryme_001"), 1);
 });
+
+test("si YouTube bloquea, las precargas se pausan pero las canciones del usuario siguen funcionando", async () => {
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "nivu-block-"));
+  const fake2 = path.join(d2, "fake-ytdlp");
+  fs.writeFileSync(
+    fake2,
+    `#!/bin/bash
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="\${a/\\%(ext)s/webm}"; prev="$a"; done
+echo "$*" >> "${path.join(d2, "calls.log")}"
+case "$*" in *bad_*) echo "WARNING: [youtube] Unable to download API page: HTTP Error 403: Forbidden" >&2; exit 1;; esac
+echo "NIVU_META 1000 webm"; head -c 1000 /dev/zero > "$out"
+`,
+    { mode: 0o755 },
+  );
+  const port = PORT + 7;
+  const p2 = spawn(process.execPath, [path.join(import.meta.dirname, "..", "stream-server.mjs")], {
+    env: { ...process.env, TOKEN, PORT: String(port), CACHE_DIR: path.join(d2, "cache"), YTDLP_BIN: fake2, PREFETCH_GAP_MS: "0", YTDLP_FAST_ARGS: "" },
+    stdio: "ignore",
+  });
+  try {
+    for (let i = 0; i < 50; i++) {
+      try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break; } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const b = `http://127.0.0.1:${port}/${TOKEN}`;
+    for (const id of ["bad_1", "bad_2", "bad_3"]) await fetch(`${b}/stream/${id}`).then((r) => r.arrayBuffer());
+    await fetch(`${b}/prefetch/okpre_1`);
+    await new Promise((r) => setTimeout(r, 1200));
+    const calls = fs.readFileSync(path.join(d2, "calls.log"), "utf8");
+    assert.ok(!calls.includes("okpre_1"), "con bloqueos activos la precarga no debe lanzar yt-dlp");
+    const r = await fetch(`${b}/stream/user_1`);
+    assert.equal(r.status, 200, "la canción pedida por el usuario sí se extrae");
+    await r.arrayBuffer();
+  } finally {
+    p2.kill();
+  }
+});
