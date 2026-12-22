@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { NewPlaylistDialog } from "@/components/shared/track-context-menu";
+import type { ShelfItem } from "@/lib/innertube/types";
 import { useShallow } from "zustand/react/shallow";
 // Transport glyphs stay Lucide, as everywhere else in the player; the
 // chrome around them is Tabler.
@@ -6,6 +9,7 @@ import { PlayIcon, PauseIcon } from "lucide-react";
 import {
   IconBroadcast,
   IconPlaylist,
+  IconPlaylistAdd,
   IconTrashFilled,
   IconX,
 } from "@tabler/icons-react";
@@ -81,7 +85,27 @@ export function QueueBody({ onClose }: { onClose?: () => void }) {
   const toggle = usePlaybackStore((s) => s.toggle);
   const removeAt = usePlaybackStore((s) => s.removeAt);
   const moveTrack = usePlaybackStore((s) => s.moveTrack);
-  const clearQueue = usePlaybackStore((s) => s.clearQueue);
+  const clearQueueRaw = usePlaybackStore((s) => s.clearQueue);
+  const appendToQueue = usePlaybackStore((s) => s.appendToQueue);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const clearQueue = () => {
+    const removed = index >= 0 ? queue.slice(index + 1) : queue.slice();
+    clearQueueRaw();
+    if (removed.length === 0) return;
+    toast("Cola vaciada", {
+      action: { label: "Deshacer", onClick: () => appendToQueue(removed) },
+      duration: 6000,
+    });
+  };
+  const queueAsItems: ShelfItem[] = queue.map((t) => ({
+    kind: "song",
+    id: t.videoId,
+    title: t.title,
+    thumbnails: t.thumbnails,
+    artists: t.artists,
+    album: t.album,
+    duration: t.duration,
+  }));
   const setAutoRadio = usePlaybackStore((s) => s.setAutoRadio);
 
   const upcoming = index >= 0 ? queue.slice(index + 1) : queue;
@@ -139,7 +163,26 @@ export function QueueBody({ onClose }: { onClose?: () => void }) {
                 <IconBroadcast />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Reproducción automática</TooltipContent>
+            <TooltipContent side="bottom">
+              Reproducción automática
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Guardar cola como lista"
+                disabled={queue.length === 0}
+                onClick={() => setSaveOpen(true)}
+                className={playerIconButton}
+              >
+                <IconPlaylistAdd />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              Guardar cola como lista
+            </TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -203,6 +246,12 @@ export function QueueBody({ onClose }: { onClose?: () => void }) {
           )}
         </div>
       </ScrollArea>
+      <NewPlaylistDialog
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        defaultTitle="Mi cola"
+        tracks={queueAsItems}
+      />
     </div>
   );
 }
@@ -235,7 +284,9 @@ function QueueTabBody({
   onMoveTrack: (from: number, to: number) => void;
 }) {
   if (!active && upcoming.length === 0) {
-    return <p className="mt-3 px-2 text-[13.5px] text-t5">La cola está vacía.</p>;
+    return (
+      <p className="mt-3 px-2 text-[13.5px] text-t5">La cola está vacía.</p>
+    );
   }
 
   return (
@@ -294,7 +345,8 @@ function QueueTabBody({
         </>
       ) : active ? (
         <p className="mt-3 px-2 text-[13.5px] text-t5">
-          No hay canciones en cola. Activa la reproducción automática para que la música continúe.
+          No hay canciones en cola. Activa la reproducción automática para que
+          la música continúe.
         </p>
       ) : null}
     </>
@@ -311,7 +363,11 @@ function HistoryTabBody({
   onRemoveAt: (i: number) => void;
 }) {
   if (history.length === 0) {
-    return <p className="mt-3 px-2 text-[13.5px] text-t5">Todavía no hay historial.</p>;
+    return (
+      <p className="mt-3 px-2 text-[13.5px] text-t5">
+        Todavía no hay historial.
+      </p>
+    );
   }
   return (
     <QueueSection label="Reproducidas anteriormente" muted>
