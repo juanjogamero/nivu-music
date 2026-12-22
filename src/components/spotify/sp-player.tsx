@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { SpSleep } from "@/components/spotify/sp-sleep";
+import { SpHeat } from "@/components/spotify/sp-heat";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { QueuePopover } from "@/components/layout/queue-panel";
@@ -253,6 +254,7 @@ function PlayerBar({ track }: { track: QueueTrack }) {
               }}
             />
             <span>{formatTime(duration)}</span>
+            <SpHeat videoId={track.videoId} />
           </div>
         </div>
         <div className="sp-tools">

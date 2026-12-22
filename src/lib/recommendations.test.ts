@@ -4,7 +4,12 @@ import type { ShelfItem } from "@/lib/innertube/types";
 
 const NOW = Date.UTC(2026, 11, 20);
 const day = 86_400_000;
-const t = (id: string, artist: string, daysAgo: number | null, liked = false) => ({
+const t = (
+  id: string,
+  artist: string,
+  daysAgo: number | null,
+  liked = false,
+) => ({
   id,
   title: id,
   artist,
@@ -40,13 +45,56 @@ describe("pickSeeds", () => {
 describe("mergeRadios", () => {
   it("ordena por repeticiones y excluye lo ya conocido", () => {
     const out = mergeRadios(
-      [[song("k"), song("x"), song("y")], [song("y"), song("z")], [song("y"), song("x")]],
+      [
+        [song("k"), song("x"), song("y")],
+        [song("y"), song("z")],
+        [song("y"), song("x")],
+      ],
       new Set(["k"]),
     );
     expect(out.map((i) => i.id)).toEqual(["y", "x", "z"]);
   });
   it("ignora álbumes y artistas", () => {
-    const album = { kind: "album", id: "al", title: "al", thumbnails: [] } as ShelfItem;
-    expect(mergeRadios([[album, song("s")]], new Set()).map((i) => i.id)).toEqual(["s"]);
+    const album = {
+      kind: "album",
+      id: "al",
+      title: "al",
+      thumbnails: [],
+    } as ShelfItem;
+    expect(
+      mergeRadios([[album, song("s")]], new Set()).map((i) => i.id),
+    ).toEqual(["s"]);
+  });
+});
+
+describe("mergeRadios con «descubrir»", () => {
+  const mk = (id: string, artist: string) =>
+    ({
+      kind: "song",
+      id,
+      title: id,
+      thumbnails: [],
+      artists: [{ name: artist }],
+    }) as never;
+  const radios = [
+    [mk("f1", "Famoso"), mk("n1", "Nuevo")],
+    [mk("f1", "Famoso"), mk("n2", "Otro nuevo")],
+  ];
+  const familiarArtists = new Set(["famoso"]);
+  it("en 0 prioriza lo más repetido y conocido", () => {
+    const out = mergeRadios(radios, new Set(), {
+      discover: 0,
+      familiarArtists,
+      random: () => 0,
+    });
+    expect(out[0].id).toBe("f1");
+  });
+  it("en 1 sube los artistas nuevos", () => {
+    const out = mergeRadios(radios, new Set(), {
+      discover: 1,
+      familiarArtists,
+      random: () => 0,
+    });
+    expect(out[out.length - 1].id).toBe("f1");
   });
 });

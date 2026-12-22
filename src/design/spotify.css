@@ -2254,6 +2254,25 @@
 .sp-range {
   transition: opacity 0.15s var(--sp-ease);
 }
+/* Zonas más escuchadas: aparecen sobre la barra al acercar el ratón */
+.sp-progress {
+  position: relative;
+}
+.sp-heat {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: calc(50% + 4px);
+  width: calc(100% - 96px);
+  height: 14px;
+  fill: rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--sp-ease);
+}
+.sp-progress:hover .sp-heat {
+  opacity: 1;
+}
 /* Panel de reproducción a pantalla completa (móvil) */
 .sp-np {
   animation-duration: 0.3s;

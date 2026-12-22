@@ -1,17 +1,39 @@
 import { useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Heart, ListMusic, Pause, Play, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import {
+  Heart,
+  ListMusic,
+  Pause,
+  Play,
+  RefreshCw,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import { SpSlider } from "@/components/spotify/sp-player";
+import { useDiscoveryStore } from "@/lib/store/discovery";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { SpIcon, SpLink, SpTile } from "@/components/spotify/sp-bits";
 import { SpAccount } from "@/components/spotify/sp-header";
 import { useAuth } from "@/hooks/useAuth";
 import { useLibrary } from "@/hooks/useLibrary";
 import { invoke } from "@/lib/platform";
-import { savedPlaylistSongToShelfItem, savedSongToShelfItem } from "@/lib/saved-song";
+import {
+  savedPlaylistSongToShelfItem,
+  savedSongToShelfItem,
+} from "@/lib/saved-song";
 import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
 import type { ShelfItem } from "@/lib/innertube/types";
 
-const GENRES = ["Pop", "Reggaetón", "House", "Techno", "Breakbeat", "Afro House", "Flamenco"];
+const GENRES = [
+  "Pop",
+  "Reggaetón",
+  "House",
+  "Techno",
+  "Breakbeat",
+  "Afro House",
+  "Flamenco",
+];
 
 /** Fila superior de Inicio: (avatar en móvil) + chips «Todo» y géneros + acciones. */
 export function SpHomeChips({
@@ -38,21 +60,111 @@ export function SpHomeChips({
             key={g}
             type="button"
             className="sp-chip"
-            onClick={() => void router.navigate({ to: "/search", search: { q: g } })}
+            onClick={() =>
+              void router.navigate({ to: "/search", search: { q: g } })
+            }
           >
             {g}
           </button>
         ))}
       </div>
       <div className="sp-home-actions">
-        <SpIcon title="Actualizar Inicio" className="is-sm" onClick={onRefresh} disabled={refreshing}>
+        <SpIcon
+          title="Actualizar Inicio"
+          className="is-sm"
+          onClick={onRefresh}
+          disabled={refreshing}
+        >
           <RefreshCw className={refreshing ? "animate-spin" : ""} />
         </SpIcon>
-        <SpIcon title="Configurar secciones" className="is-sm" onClick={onConfigure}>
+        <SpDiscover />
+        <SpIcon
+          title="Configurar secciones"
+          className="is-sm"
+          onClick={onConfigure}
+        >
           <SlidersHorizontal />
         </SpIcon>
       </div>
     </div>
+  );
+}
+
+/** Deslizador «Conocido ↔ Descubrir» que ajusta «Para ti». */
+function SpDiscover() {
+  const [open, setOpen] = useState(false);
+  const level = useDiscoveryStore((s) => s.level);
+  const setLevel = useDiscoveryStore((s) => s.setLevel);
+  return (
+    <span style={{ position: "relative", display: "inline-flex" }}>
+      <SpIcon
+        title="Ajustar recomendaciones"
+        className="is-sm"
+        on={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Sparkles />
+      </SpIcon>
+      {open && (
+        <>
+          <button
+            type="button"
+            className="sp-scrim"
+            aria-label="Cerrar"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="sp-menu"
+            role="dialog"
+            aria-label="Recomendaciones"
+            style={{ padding: 16, minWidth: 280 }}
+          >
+            <b style={{ display: "block", fontSize: 15 }}>
+              Tus recomendaciones
+            </b>
+            <small
+              style={{
+                color: "var(--sp-sub)",
+                display: "block",
+                margin: "2px 0 14px",
+              }}
+            >
+              Elige entre lo que ya conoces y música nueva. Se aplica a «Para
+              ti».
+            </small>
+            <SpSlider
+              label="Conocido a descubrir"
+              value={level}
+              max={1}
+              step={0.1}
+              onChange={setLevel}
+            />
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 12,
+                color: "var(--sp-sub)",
+                marginTop: 6,
+              }}
+            >
+              <span>Conocido</span>
+              <span>Descubrir</span>
+            </div>
+            <small
+              style={{
+                color: "var(--sp-sub)",
+                display: "block",
+                marginTop: 12,
+              }}
+            >
+              Con «No me gusta» en el menú de una canción, esa canción no vuelve
+              a recomendarse.
+            </small>
+          </div>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -115,25 +227,44 @@ export function SpQuickGrid() {
     <div className="sp-quick">
       {likedCount > 0 && (
         <div className="sp-quick-item">
-          <SpLink to="/library" search={{ view: "liked" }} className="sp-quick-link">
+          <SpLink
+            to="/library"
+            search={{ view: "liked" }}
+            className="sp-quick-link"
+          >
             <SpTile kind="liked">
               <Heart fill="currentColor" />
             </SpTile>
             <b>Canciones que te gustan</b>
           </SpLink>
-          <button type="button" className="sp-fab is-sm" aria-label="Reproducir Me gusta" onClick={() => playMany(likedItems())}>
+          <button
+            type="button"
+            className="sp-fab is-sm"
+            aria-label="Reproducir Me gusta"
+            onClick={() => playMany(likedItems())}
+          >
             <Play fill="currentColor" />
           </button>
         </div>
       )}
       {lists.map((l) => {
-        const cover = l.thumbnailUrl ?? l.songs.find((s) => s.thumbnailUrl)?.thumbnailUrl;
+        const cover =
+          l.thumbnailUrl ?? l.songs.find((s) => s.thumbnailUrl)?.thumbnailUrl;
         const items = l.songs.map(savedPlaylistSongToShelfItem);
         return (
           <div className="sp-quick-item" key={l.id}>
-            <SpLink to="/library" search={{ pl: l.id }} className="sp-quick-link">
+            <SpLink
+              to="/library"
+              search={{ pl: l.id }}
+              className="sp-quick-link"
+            >
               {cover ? (
-                <Thumbnail thumbnails={[{ url: cover }]} alt="" className="sp-quick-art" targetSize={128} />
+                <Thumbnail
+                  thumbnails={[{ url: cover }]}
+                  alt=""
+                  className="sp-quick-art"
+                  targetSize={128}
+                />
               ) : (
                 <SpTile>
                   <ListMusic />
@@ -142,7 +273,12 @@ export function SpQuickGrid() {
               <b>{l.name}</b>
             </SpLink>
             {items.length > 0 && (
-              <button type="button" className="sp-fab is-sm" aria-label={`Reproducir ${l.name}`} onClick={() => playMany(items)}>
+              <button
+                type="button"
+                className="sp-fab is-sm"
+                aria-label={`Reproducir ${l.name}`}
+                onClick={() => playMany(items)}
+              >
                 <Play fill="currentColor" />
               </button>
             )}
@@ -152,10 +288,22 @@ export function SpQuickGrid() {
       {hits.map((t) => {
         const current = nowId === t.id;
         return (
-          <div className={"sp-quick-item" + (current ? " is-current" : "")} key={t.id}>
-            <button type="button" className="sp-quick-link" onClick={() => playSong(t)}>
+          <div
+            className={"sp-quick-item" + (current ? " is-current" : "")}
+            key={t.id}
+          >
+            <button
+              type="button"
+              className="sp-quick-link"
+              onClick={() => playSong(t)}
+            >
               {t.thumbnailUrl ? (
-                <Thumbnail thumbnails={[{ url: t.thumbnailUrl }]} alt="" className="sp-quick-art" targetSize={128} />
+                <Thumbnail
+                  thumbnails={[{ url: t.thumbnailUrl }]}
+                  alt=""
+                  className="sp-quick-art"
+                  targetSize={128}
+                />
               ) : (
                 <SpTile>
                   <ListMusic />
@@ -169,7 +317,11 @@ export function SpQuickGrid() {
               aria-label={`${current && playing ? "Pausar" : "Reproducir"} ${t.title}`}
               onClick={() => playSong(t)}
             >
-              {current && playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+              {current && playing ? (
+                <Pause fill="currentColor" />
+              ) : (
+                <Play fill="currentColor" />
+              )}
             </button>
           </div>
         );

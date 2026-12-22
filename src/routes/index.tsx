@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchHomeFeedPage } from "@/lib/innertube/home";
 import { SpHomeChips, SpQuickGrid } from "@/components/spotify/sp-home-top";
 import { IS_WEB } from "@/lib/platform";
 import { fetchForYouShelf } from "@/lib/recommendations";
+import { useDiscoveryStore } from "@/lib/store/discovery";
 import { useAuth } from "@/hooks/useAuth";
 import { warmItems } from "@/lib/prefetch";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
@@ -60,8 +65,9 @@ function HomePage() {
 
   // «Para ti»: recomendaciones del usuario activo, siempre la primera fila.
   const { user } = useAuth();
+  const discoverLevel = useDiscoveryStore((s) => s.level);
   const { data: forYou } = useQuery({
-    queryKey: ["for-you", user?.uid],
+    queryKey: ["for-you", user?.uid, Math.round(discoverLevel * 10)],
     queryFn: fetchForYouShelf,
     enabled: !!user,
     staleTime: 10 * 60_000,
@@ -146,7 +152,9 @@ function HomePage() {
       <h1 className="text-3xl font-bold tracking-tight">Inicio</h1>
       <div className="flex items-center gap-2">
         {isFetching && !isLoading && !isFetchingNextPage ? (
-          <span className="mr-1 text-xs text-muted-foreground">Actualizando…</span>
+          <span className="mr-1 text-xs text-muted-foreground">
+            Actualizando…
+          </span>
         ) : null}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -200,7 +208,9 @@ function HomePage() {
   return (
     <div
       ref={pageRef}
-      className={IS_WEB ? "sp-home-page flex flex-col" : "flex flex-col px-6 pb-6"}
+      className={
+        IS_WEB ? "sp-home-page flex flex-col" : "flex flex-col px-6 pb-6"
+      }
       style={IS_WEB ? undefined : { paddingTop: FADE_EDGE - 12 }}
     >
       {IS_WEB ? (

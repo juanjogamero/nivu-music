@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { invoke } from "@/lib/platform";
 import { useQueueExtension } from "@/lib/queue-extension";
 import { useSleepTimerEngine } from "@/lib/store/sleep-timer";
+import { startHeatRecorder } from "@/lib/store/listen-heat";
 import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
 import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 import { usePlaybackSettings } from "@/lib/store/playback-settings";
@@ -137,6 +138,7 @@ function ensurePlayer(): Promise<YTPlayer> {
 export function useYoutubeEngine() {
   useQueueExtension();
   useSleepTimerEngine();
+  useEffect(() => startHeatRecorder(), []);
 
   const consecutiveErrors = useRef(0);
   const recorded = useRef<string | null>(null);
