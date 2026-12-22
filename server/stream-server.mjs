@@ -98,16 +98,16 @@ function pumpPrefetch() {
     const id = prefetchQueue.shift();
     if (fs.existsSync(filePath(id)) || inflight.has(id)) continue;
     prefetching.add(id);
-    void download(id).finally(() => {
+    void download(id, true).finally(() => {
       prefetching.delete(id);
       pumpPrefetch();
     });
   }
 }
 
-function download(id) {
+function download(id, low = false) {
   if (inflight.has(id)) return inflight.get(id);
-  const entry = { start: Date.now(), size: 0, ext: "", file: "", done: false, ok: false, listeners: new Set() };
+  const entry = { low, start: Date.now(), size: 0, ext: "", file: "", done: false, ok: false, listeners: new Set() };
   const notify = () => {
     for (const fn of entry.listeners) fn();
     entry.listeners.clear();
@@ -148,7 +148,11 @@ function download(id) {
       const runOnce = (fastArgs) =>
         new Promise((resolve) => {
           const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id}`];
-          const child = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
+          // Las precargas van con la prioridad más baja (nice 19): si el usuario pide una
+          // canción mientras hay precargas, su extracción se queda con casi toda la CPU.
+          const child = entry.low
+            ? spawn("nice", ["-n", "19", YTDLP, ...args], { stdio: ["ignore", "pipe", "inherit"] })
+            : spawn(YTDLP, args, { stdio: ["ignore", "pipe", "inherit"] });
           let outBuf = "";
           child.stdout.on("data", (chunk) => {
             outBuf += chunk.toString("utf8");
