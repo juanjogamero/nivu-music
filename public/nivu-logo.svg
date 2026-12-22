@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="NIVU Music">
-  <rect x="0" y="0" width="512" height="512" rx="115" fill="#142125"/>
-  <rect x="20" y="20" width="472" height="472" rx="98" fill="none" stroke="#46e79b" stroke-opacity=".36" stroke-width="2"/>
-  <path d="M115 341V169l108 165V169" fill="none" stroke="#e8dcc0" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M291 264v-31m39 75V203m39 137V171m39 108v-62" fill="none" stroke="#46e79b" stroke-width="24" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="NIVU Music"><rect width="100" height="100" rx="22" fill="#1ed760"/><path d="M19 70V30l23 40V30l20 40 20-40" fill="none" stroke="#09120f" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/></svg>
