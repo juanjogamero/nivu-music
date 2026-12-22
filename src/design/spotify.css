@@ -13,11 +13,11 @@
   --sp-text: #fff;
   --sp-sub: #b3b3b3;
   --sp-mute: #7c7c7c;
-  --sp-accent: #46e79b;
-  --sp-accent-hi: #63f0ad;
-  --sp-on-accent: #03130b;
+  --sp-accent: #1ed760;
+  --sp-accent-hi: #3be477;
+  --sp-on-accent: #000;
   --sp-radius: 8px;
-  --sp-font: "Google Sans Flex Variable", "Inter Variable", Inter, system-ui, sans-serif;
+  --sp-font: "Figtree Variable", "Inter Variable", Inter, system-ui, sans-serif;
   --sp-tabs-h: calc(60px + env(safe-area-inset-bottom));
 
   /* Tema de shadcn en gris neutro (menús, diálogos, botones de páginas interiores). */
@@ -534,7 +534,7 @@
   overscroll-behavior: contain;
 }
 .sp-main[data-path="/"] {
-  background: linear-gradient(180deg, rgba(70, 231, 155, 0.13) 0, rgba(18, 18, 18, 0) 300px);
+  background: linear-gradient(180deg, rgba(30, 215, 96, 0.13) 0, rgba(18, 18, 18, 0) 300px);
 }
 /* Las rutas ya traen su margen lateral (px-6); el panel solo reserva el final. */
 .sp-page {
@@ -1570,7 +1570,7 @@
     padding-bottom: calc(var(--sp-tabs-h) + 80px);
   }
   .sp-main[data-path="/"] {
-    background: linear-gradient(180deg, rgba(70, 231, 155, 0.16) 0, rgba(18, 18, 18, 0) 240px);
+    background: linear-gradient(180deg, rgba(30, 215, 96, 0.16) 0, rgba(18, 18, 18, 0) 240px);
   }
   .sp-page {
     padding: 0 0 24px;
@@ -1878,7 +1878,7 @@
     position: fixed;
     left: 8px;
     right: 8px;
-    bottom: calc(var(--sp-tabs-h) - 4px);
+    bottom: calc(var(--sp-tabs-h) + 4px);
     z-index: 31;
     display: flex;
     align-items: center;

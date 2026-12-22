@@ -1,3 +1,4 @@
+import "@fontsource-variable/figtree";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/roboto";
 import "@fontsource-variable/ibm-plex-sans";

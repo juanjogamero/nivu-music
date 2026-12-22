@@ -2,8 +2,8 @@
    upstream playback, routing, and account logic remain easy to review. */
 :root,
 .dark {
-  --brand: #46e79b;
-  --brand-rgb: 70, 231, 155;
+  --brand: #1ed760;
+  --brand-rgb: 30, 215, 96;
   --brand-foreground: #04120b;
   --background: #060707;
   --foreground: #fafafa;
@@ -11,7 +11,7 @@
   --card-foreground: #fafafa;
   --popover: #1c1e1e;
   --popover-foreground: #fafafa;
-  --primary: #46e79b;
+  --primary: #1ed760;
   --primary-foreground: #04120b;
   --secondary: #1c1e1e;
   --secondary-foreground: #fafafa;
@@ -21,27 +21,27 @@
   --accent-foreground: #fafafa;
   --border: #ffffff17;
   --input: #ffffff1f;
-  --ring: #46e79b;
+  --ring: #1ed760;
   --sidebar: #121313;
   --sidebar-foreground: #e8eaea;
-  --sidebar-primary: #46e79b;
+  --sidebar-primary: #1ed760;
   --sidebar-primary-foreground: #04120b;
-  --sidebar-accent: rgba(70, 231, 155, 0.14);
-  --sidebar-accent-foreground: #46e79b;
+  --sidebar-accent: rgba(30, 215, 96, 0.14);
+  --sidebar-accent-foreground: #1ed760;
   --sidebar-border: #ffffff17;
-  --sidebar-ring: #46e79b;
+  --sidebar-ring: #1ed760;
   --surface: #1c1e1e;
   --surface-hover: #292b2b;
   --surface-active: #333535;
   --hairline: #ffffff17;
   --titlebar-hover: rgba(255, 255, 255, 0.07);
-  --slider-track: rgba(70, 231, 155, 0.24);
-  --slider-thumb: #46e79b;
-  --slider-thumb-glow: 0 0 0 3px rgba(70, 231, 155, 0.15);
-  --slider-thumb-glow-strong: 0 0 0 4px rgba(70, 231, 155, 0.24);
-  --acc1: #46e79b;
-  --acc1rgb: 70, 231, 155;
-  --acc2: #46e79b;
+  --slider-track: rgba(30, 215, 96, 0.24);
+  --slider-thumb: #1ed760;
+  --slider-thumb-glow: 0 0 0 3px rgba(30, 215, 96, 0.15);
+  --slider-thumb-glow-strong: 0 0 0 4px rgba(30, 215, 96, 0.24);
+  --acc1: #1ed760;
+  --acc1rgb: 30, 215, 96;
+  --acc2: #1ed760;
   --acc3: #b9f6d9;
   --acc4: #2fb878;
   --acc5: #7df0b9;
@@ -81,7 +81,7 @@
   --g9c: rgba(6, 7, 7, 0.5);
   --g9d: rgba(6, 7, 7, 0.5);
   --fs-title: #fafafa;
-  --fs-sub: #46e79b;
+  --fs-sub: #1ed760;
   --fs-label: #c9cdcd;
   --fs-txt: #c9cdcd;
   --fs-txt2: #c9cdcd;
@@ -122,9 +122,9 @@
   font-weight: 560;
 }
 .corporate-shell [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: rgba(70, 231, 155, 0.13);
+  background: rgba(30, 215, 96, 0.13);
   color: #fafafa;
-  box-shadow: inset 2px 0 #46e79b;
+  box-shadow: inset 2px 0 #1ed760;
 }
 .corporate-shell [data-slot="sidebar-footer"] {
   border-top: 1px solid #ffffff17;
@@ -141,7 +141,7 @@
 }
 .corporate-shell button:focus-visible,
 .corporate-shell a:focus-visible {
-  outline: 2px solid #46e79b;
+  outline: 2px solid #1ed760;
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -168,7 +168,7 @@
   background:
     radial-gradient(
       circle at 85% 20%,
-      rgba(70, 231, 155, 0.13),
+      rgba(30, 215, 96, 0.13),
       transparent 40%
     ),
     linear-gradient(140deg, #121313, #121313 52%, #060707);
@@ -192,13 +192,13 @@
 }
 .nivu-wordmark span {
   font-size: 10px;
-  color: #46e79b;
+  color: #1ed760;
   letter-spacing: 0.22em;
   margin-left: 2px;
 }
 .nivu-eyebrow {
   display: block;
-  color: #46e79b;
+  color: #1ed760;
   font-weight: 800;
   font-size: 11px;
   letter-spacing: 0.19em;
@@ -213,7 +213,7 @@
 }
 .nivu-intro-copy h1 em {
   font-style: normal;
-  color: #46e79b;
+  color: #1ed760;
 }
 .nivu-intro-copy p {
   font-size: 16px;
@@ -257,7 +257,7 @@
   color: #fafafa;
 }
 .nivu-login-form input:focus {
-  outline: 2px solid #46e79b;
+  outline: 2px solid #1ed760;
   outline-offset: 1px;
 }
 .nivu-login-form form button[type="submit"] {
