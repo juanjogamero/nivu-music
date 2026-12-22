@@ -236,7 +236,8 @@ test("admin: lista personas con método, fechas y estadísticas", async () => {
   const j = await r.json();
   const u = j.users.find((x) => x.email === "lista@b.es");
   assert.equal(u.name, "Lista");
-  assert.equal(u.method, "password");
+  assert.equal(u.password, true);
+  assert.equal(u.google, false);
   assert.equal(u.blocked, false);
   assert.ok(u.created > 0 && u.last > 0);
   assert.equal(j.stats.total, j.users.length);
@@ -369,4 +370,171 @@ test("admin: cerrar el registro lo impide (también con Google) y se puede reabr
     session: s,
   });
   assert.equal((await reg("abierto@b.es")).status, 200);
+});
+
+test("admin: ficha de una persona con cifras (sin lo que escucha), nombre, contraseña y sesiones", async () => {
+  const { session, user } = await (
+    await reg("ficha@b.es", { name: "Ficha" })
+  ).json();
+  const s = await adminLogin();
+  const blob = {
+    library: {
+      tracks: { a: {}, b: {}, c: {} },
+      entities: {
+        "playlist\u0000p1": {},
+        "album\u0000a1": {},
+        "artist\u0000r1": {},
+        "artist\u0000r2": {},
+      },
+      items: {},
+    },
+    ls: {
+      "nivu-listen-log": JSON.stringify({
+        plays: [{ id: "x", title: "SECRETO", artist: "Q", ts: 1 }],
+        days: { "2026-12-22": 3600, "2026-12-21": 1800 },
+      }),
+    },
+  };
+  await fetch(`${BASE}/me/${session}/sync`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rev: 0, blob }),
+  });
+  const d = await (
+    await adm(`/admin/users/${user.uid}`, { session: s })
+  ).json();
+  assert.equal(d.library.synced, true);
+  assert.deepEqual(
+    [
+      d.library.tracks,
+      d.library.playlists,
+      d.library.albums,
+      d.library.artists,
+      d.library.plays,
+      d.library.hours,
+    ],
+    [3, 1, 1, 2, 1, 1.5],
+  );
+  assert.equal(JSON.stringify(d).includes("SECRETO"), false);
+  assert.equal(
+    (
+      await adm(`/admin/users/${user.uid}/rename`, {
+        method: "POST",
+        body: { name: "  " },
+        session: s,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await adm(`/admin/users/${user.uid}/rename`, {
+        method: "POST",
+        body: { name: "Nuevo Nombre" },
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await (await fetch(`${BASE}/me/${session}/info`)).json()).name,
+    "Nuevo Nombre",
+  );
+  assert.equal(
+    (
+      await adm(`/admin/users/${user.uid}/password`, {
+        method: "POST",
+        body: { password: "corta" },
+        session: s,
+      })
+    ).status,
+    400,
+  );
+  // una cuenta sin copia todavía
+  const n2 = await (await reg("vacia@b.es")).json();
+  assert.equal(
+    (await (await adm(`/admin/users/${n2.user.uid}`, { session: s })).json())
+      .library.synced,
+    false,
+  );
+});
+
+test("admin: nueva contraseña y cerrar sesiones echan las sesiones abiertas", async () => {
+  const { session, user } = await (await reg("claves@b.es")).json();
+  const s = await adminLogin();
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal(
+    (
+      await adm(`/admin/users/${user.uid}/sessions`, {
+        method: "POST",
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 404);
+  assert.equal((await fetch(`${BASE}/${session}/check`)).status, 404);
+  await new Promise((r) => setTimeout(r, 1100));
+  const again = await (
+    await post("/auth/login", {
+      email: "claves@b.es",
+      password: "una-clave-larga",
+    })
+  ).json();
+  assert.equal((await fetch(`${BASE}/me/${again.session}/info`)).status, 200);
+  assert.equal(
+    (
+      await adm(`/admin/users/${user.uid}/password`, {
+        method: "POST",
+        body: { password: "otra-clave-nueva" },
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await fetch(`${BASE}/me/${again.session}/info`)).status, 404);
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "claves@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    401,
+  );
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "claves@b.es",
+        password: "otra-clave-nueva",
+      })
+    ).status,
+    200,
+  );
+});
+
+test("admin: registro de actividad y estado del servidor", async () => {
+  const s = await adminLogin();
+  const ev = (await (await adm("/admin/activity", { session: s })).json())
+    .events;
+  const types = new Set(ev.map((e) => e.type));
+  for (const t of [
+    "alta",
+    "suspension",
+    "expulsion",
+    "registro",
+    "nombre",
+    "contrasena",
+    "sesiones",
+  ])
+    assert.ok(types.has(t), t);
+  assert.ok(ev[0].t >= ev[ev.length - 1].t);
+  assert.equal(JSON.stringify(ev).includes("scrypt"), false);
+  const sv = await (await adm("/admin/server", { session: s })).json();
+  assert.ok(sv.uptime >= 0 && sv.node.startsWith("v"));
+  assert.ok(sv.accounts > 5 && sv.max === 50);
+  assert.equal(typeof sv.cache.bytes, "number");
+  assert.equal((await adm("/admin/server")).status, 401);
+  assert.equal((await adm("/admin/activity")).status, 401);
 });

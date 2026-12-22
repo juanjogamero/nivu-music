@@ -22,6 +22,12 @@
  *   GET    /admin/users                -> { users, stats, registration, requireCode, max }
  *   POST   /admin/users/<id>/block     { blocked }        (suspende o reactiva una cuenta)
  *   DELETE /admin/users/<id>           (borra la cuenta y su copia de datos)
+ *   GET    /admin/users/<id>           -> ficha con cifras de su biblioteca (sin lo que escucha)
+ *   POST   /admin/users/<id>/rename    { name }
+ *   POST   /admin/users/<id>/password  { password }       (nueva contraseña; cierra sus sesiones)
+ *   POST   /admin/users/<id>/sessions  (cierra todas sus sesiones abiertas)
+ *   GET    /admin/activity             -> { events }      (altas, entradas y acciones del panel)
+ *   GET    /admin/server               -> { uptime, cache, accounts, ... }
  *   POST   /admin/settings             { registration }   (abre o cierra el registro)
  *
  * El registro es abierto (con freno por IP y límite de cuentas, MAX_ACCOUNTS). Si quieres
@@ -57,6 +63,7 @@ export async function createAccounts({
   dataDir,
   accessPassword,
   adminPassword,
+  info,
   requireCode,
   googleClientId,
   sessionDays,
@@ -75,6 +82,19 @@ export async function createAccounts({
   }
   if (!db.settings || typeof db.settings !== "object") db.settings = {};
   const registrationOpen = () => db.settings.registrationOpen !== false;
+  /** Registro de actividad (últimos 300 sucesos): altas, entradas y acciones del panel. */
+  const logEvent = (type, u, info = "") => {
+    const log = (db.settings.log ||= []);
+    log.push({
+      t: Date.now(),
+      type,
+      id: u?.id || "",
+      name: u?.name || "",
+      email: u?.email || "",
+      info,
+    });
+    if (log.length > 300) log.splice(0, log.length - 300);
+  };
   const byEmail = new Map(Object.values(db.users).map((u) => [u.email, u]));
 
   // Guardado atómico y en serie.
@@ -107,8 +127,10 @@ export async function createAccounts({
     if (!safeEqual(m[3], sign(m[1], Number(m[2])))) return null;
     const u = db.users[m[1]];
     if (!u || u.blocked) return null;
-    // Última actividad (se guarda como mucho cada 5 minutos por cuenta).
-    if (Date.now() - (u.last || 0) > 300_000) {
+    // Sesiones anteriores al «cerrar sesiones» del administrador ya no valen.
+    if (Number(m[2]) - sessionDays * 86400 < (u.sessionsFrom || 0)) return null;
+    // Última actividad (se guarda como mucho una vez por minuto y cuenta).
+    if (Date.now() - (u.last || 0) > 60_000) {
       u.last = Date.now();
       void saveUsers();
     }
@@ -132,6 +154,18 @@ export async function createAccounts({
     );
   };
 
+  /** Anota una entrada; en el registro solo aparece si hace más de una hora de la anterior. */
+  const noteLogin = (u, how) => {
+    const now = Date.now();
+    if (how === "google" && !u.google) {
+      u.google = true;
+      logEvent("vinculo", u, "Google");
+    }
+    if (now - (u.login || 0) > 3600_000) logEvent("entrada", u, how);
+    u.login = now;
+    u.last = now;
+    void saveUsers();
+  };
   const newUid = () => randomBytes(12).toString("base64url").slice(0, 16);
   const publicUser = (u) => ({ uid: u.id, name: u.name, email: u.email });
   // Registro abierto salvo que se active REQUIRE_CODE=1 (entonces hace falta ACCESS_PASSWORD).
@@ -262,6 +296,7 @@ export async function createAccounts({
         };
         db.users[u.id] = u;
         byEmail.set(email, u);
+        logEvent("alta", u, "password");
         await saveUsers();
         json(200, { ...makeSession(u.id), user: publicUser(u) });
         return true;
@@ -279,8 +314,7 @@ export async function createAccounts({
         if (!u || !ok)
           return (await fail(401, "correo o contraseña incorrectos"), true);
         if (u.blocked) return (text(403, "esta cuenta está suspendida"), true);
-        u.last = Date.now();
-        void saveUsers();
+        noteLogin(u, "password");
         json(200, { ...makeSession(u.id), user: publicUser(u) });
         return true;
       }
@@ -334,11 +368,11 @@ export async function createAccounts({
         };
         db.users[u.id] = u;
         byEmail.set(email, u);
+        logEvent("alta", u, "google");
         await saveUsers();
       }
       if (u.blocked) return (text(403, "esta cuenta está suspendida"), true);
-      u.last = Date.now();
-      void saveUsers();
+      noteLogin(u, "google");
       json(200, { ...makeSession(u.id), user: publicUser(u) });
       return true;
     }
@@ -380,7 +414,8 @@ export async function createAccounts({
               id: u.id,
               name: u.name,
               email: u.email,
-              method: u.google ? "google" : "password",
+              google: !!u.google,
+              password: !!u.pass,
               created: u.created || 0,
               last: u.last || 0,
               blocked: !!u.blocked,
@@ -393,9 +428,10 @@ export async function createAccounts({
           users,
           stats: {
             total: users.length,
-            google: users.filter((u) => u.method === "google").length,
-            password: users.filter((u) => u.method === "password").length,
+            google: users.filter((u) => u.google).length,
+            password: users.filter((u) => u.password).length,
             blocked: users.filter((u) => u.blocked).length,
+            online: users.filter((u) => now - u.last < 180_000).length,
             active7d: users.filter((u) => now - u.last < 7 * 86400_000).length,
           },
           registration: registrationOpen(),
@@ -405,29 +441,153 @@ export async function createAccounts({
         return true;
       }
 
+      if (req.method === "GET" && p === "/admin/activity") {
+        json(200, {
+          events: [...(db.settings.log || [])].reverse().slice(0, 150),
+        });
+        return true;
+      }
+
+      if (req.method === "GET" && p === "/admin/server") {
+        let blobBytes = 0;
+        let blobs = 0;
+        try {
+          for (const n of await fsp.readdir(path.join(dataDir, "blobs"))) {
+            blobs++;
+            blobBytes += (await fsp.stat(path.join(dataDir, "blobs", n))).size;
+          }
+        } catch {
+          /* aún sin copias */
+        }
+        const extra = info ? await info() : {};
+        json(200, {
+          ...extra,
+          accounts: Object.keys(db.users).length,
+          max: MAX_USERS,
+          blobs,
+          blobBytes,
+          parties: parties.size,
+          google: !!googleClientId,
+        });
+        return true;
+      }
+
       if (req.method === "POST" && p === "/admin/settings") {
         const b = (await readJson(req, 1024)) || {};
         if (typeof b.registration !== "boolean")
           return (text(400, "cuerpo no válido"), true);
         db.settings.registrationOpen = b.registration;
+        logEvent("registro", null, b.registration ? "abierto" : "cerrado");
         await saveUsers();
         json(200, { registration: registrationOpen() });
         return true;
       }
 
-      const am = /^\/admin\/users\/([A-Za-z0-9_-]{16})(\/block)?$/.exec(p);
+      const am =
+        /^\/admin\/users\/([A-Za-z0-9_-]{16})(?:\/(block|rename|password|sessions))?$/.exec(
+          p,
+        );
       const target = am ? db.users[am[1]] : null;
       if (!target) return (text(404, "no encontrado"), true);
-      if (req.method === "POST" && am[2]) {
-        const b = (await readJson(req, 1024)) || {};
-        if (typeof b.blocked !== "boolean")
-          return (text(400, "cuerpo no válido"), true);
-        target.blocked = b.blocked;
-        await saveUsers();
-        json(200, { id: target.id, blocked: target.blocked });
+      const act = am[2];
+
+      if (req.method === "GET" && !act) {
+        const file = path.join(dataDir, "blobs", `${target.id}.json`);
+        let lib = { synced: false };
+        try {
+          const cur = JSON.parse(await fsp.readFile(file, "utf8"));
+          const l = cur.blob?.library || {};
+          const ents = Object.keys(l.entities || {});
+          const count = (t) =>
+            ents.filter((k) => k.startsWith(`${t}\u0000`)).length;
+          // Solo cifras: lo que escucha cada persona no se muestra.
+          let secs = 0;
+          let plays = 0;
+          try {
+            const log = JSON.parse(cur.blob?.ls?.["nivu-listen-log"] || "null");
+            if (log) {
+              plays = Array.isArray(log.plays) ? log.plays.length : 0;
+              secs = Object.values(log.days || {}).reduce(
+                (t, v) => t + (Number(v) || 0),
+                0,
+              );
+            }
+          } catch {
+            /* historial ilegible: sin cifras */
+          }
+          lib = {
+            synced: true,
+            at: cur.blob?.at || 0,
+            tracks: Object.keys(l.tracks || {}).length,
+            playlists: count("playlist"),
+            albums: count("album"),
+            artists: count("artist"),
+            plays,
+            hours: Math.round(secs / 360) / 10,
+          };
+        } catch {
+          /* sin copia todavía */
+        }
+        json(200, {
+          id: target.id,
+          name: target.name,
+          email: target.email,
+          google: !!target.google,
+          password: !!target.pass,
+          created: target.created || 0,
+          last: target.last || 0,
+          blocked: !!target.blocked,
+          library: lib,
+        });
         return true;
       }
-      if (req.method === "DELETE" && !am[2]) {
+
+      if (req.method === "POST" && act) {
+        const b = (await readJson(req, 1024)) || {};
+        if (act === "block") {
+          if (typeof b.blocked !== "boolean")
+            return (text(400, "cuerpo no válido"), true);
+          target.blocked = b.blocked;
+          logEvent(b.blocked ? "suspension" : "reactivacion", target);
+          await saveUsers();
+          json(200, { id: target.id, blocked: target.blocked });
+          return true;
+        }
+        if (act === "rename") {
+          const name =
+            typeof b.name === "string" ? b.name.trim().slice(0, 40) : "";
+          if (!name) return (text(400, "escribe un nombre"), true);
+          logEvent("nombre", target, `${target.name} → ${name}`);
+          target.name = name;
+          await saveUsers();
+          json(200, { id: target.id, name });
+          return true;
+        }
+        if (act === "password") {
+          const pw =
+            typeof b.password === "string" ? b.password.slice(0, 200) : "";
+          if (pw.length < 8)
+            return (
+              text(400, "la contraseña debe tener al menos 8 caracteres"),
+              true
+            );
+          target.pass = await hashPassword(pw);
+          target.sessionsFrom = Math.floor(Date.now() / 1000) + 1;
+          logEvent("contrasena", target);
+          await saveUsers();
+          json(200, { id: target.id });
+          return true;
+        }
+        if (act === "sessions") {
+          target.sessionsFrom = Math.floor(Date.now() / 1000) + 1;
+          logEvent("sesiones", target);
+          await saveUsers();
+          json(200, { id: target.id });
+          return true;
+        }
+      }
+      if (req.method === "DELETE" && !act) {
+        logEvent("expulsion", target);
         delete db.users[target.id];
         byEmail.delete(target.email);
         await saveUsers();

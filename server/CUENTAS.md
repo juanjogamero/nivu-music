@@ -48,10 +48,11 @@ Cualquiera puede crear cuenta (Google o correo y contraseña) sin código. Freno
 
 ## Panel de administración
 
-Entra en `https://nivu-music.pages.dev/admin` con la contraseña de acceso del servidor (`ACCESS_PASSWORD`; si prefieres otra distinta solo para el panel, pon `ADMIN_PASSWORD` en el `.env`). Desde ahí ves a las personas (nombre, correo, si entran con Google o contraseña, fecha de alta, última vez y tamaño de su copia), y puedes:
+Entra en `https://nivu-music.pages.dev/admin` con la contraseña de acceso del servidor (`ACCESS_PASSWORD`; si prefieres otra distinta solo para el panel, pon `ADMIN_PASSWORD` en el `.env`). La sesión dura 8 horas y solo vive en esa pestaña.
 
-- **Suspender / reactivar**: corta el acceso al instante (también al audio) y conserva sus datos; no puede volver a registrarse con ese correo.
-- **Expulsar**: borra la cuenta y su copia de datos (el correo queda libre).
-- **Cerrar o abrir el registro** con un interruptor, sin reiniciar nada.
-
-La sesión del panel dura 8 horas y solo vive en esa pestaña.
+- **Personas**: lista con buscador, filtros (Google, contraseña, suspendidas), orden y exportación a CSV. Una persona puede tener los dos accesos; «Google» se marca la primera vez que entra con Google.
+- **Ficha** (al pulsar en una persona): cifras de su biblioteca (canciones, listas, artistas, horas; nunca lo que escucha), cambiar nombre, poner una contraseña nueva (cierra sus sesiones), cerrar sus sesiones, suspender/reactivar y expulsar.
+- **Suspender**: corta el acceso al instante (también al audio) y conserva sus datos; no puede volver a registrarse con ese correo. **Expulsar**: borra la cuenta y su copia de datos (el correo queda libre).
+- **Registro**: interruptor para cerrarlo o abrirlo sin reiniciar nada.
+- **Actividad**: altas, entradas y acciones del panel (últimos 300 sucesos).
+- **Servidor**: tiempo en marcha, cuentas, estado de «Entrar con Google», sesiones de «escuchar juntos» y uso de la caché de audio.

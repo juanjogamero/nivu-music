@@ -9,7 +9,8 @@ export type AdminUser = {
   id: string;
   name: string;
   email: string;
-  method: "google" | "password";
+  google: boolean;
+  password: boolean;
   created: number;
   last: number;
   blocked: boolean;
@@ -23,11 +24,48 @@ export type AdminData = {
     google: number;
     password: number;
     blocked: number;
+    online: number;
     active7d: number;
   };
   registration: boolean;
   requireCode: boolean;
   max: number;
+};
+
+export type AdminDetail = Omit<AdminUser, "bytes"> & {
+  library:
+    | { synced: false }
+    | {
+        synced: true;
+        at: number;
+        tracks: number;
+        playlists: number;
+        albums: number;
+        artists: number;
+        plays: number;
+        hours: number;
+      };
+};
+
+export type AdminEvent = {
+  t: number;
+  type: string;
+  id: string;
+  name: string;
+  email: string;
+  info: string;
+};
+
+export type AdminServer = {
+  uptime?: number;
+  node?: string;
+  cache?: { files: number; bytes: number; max: number };
+  accounts: number;
+  max: number;
+  blobs: number;
+  blobBytes: number;
+  parties: number;
+  google: boolean;
 };
 
 export class AdminError extends Error {
@@ -132,3 +170,26 @@ export const adminRegistration = (registration: boolean) =>
     method: "POST",
     body: { registration },
   });
+
+export const adminDetail = (id: string) =>
+  call<AdminDetail>(`/admin/users/${id}`);
+
+export const adminRename = (id: string, name: string) =>
+  call<{ name: string }>(`/admin/users/${id}/rename`, {
+    method: "POST",
+    body: { name },
+  });
+
+export const adminSetPassword = (id: string, password: string) =>
+  call<{ id: string }>(`/admin/users/${id}/password`, {
+    method: "POST",
+    body: { password },
+  });
+
+export const adminCloseSessions = (id: string) =>
+  call<{ id: string }>(`/admin/users/${id}/sessions`, { method: "POST" });
+
+export const adminActivity = () =>
+  call<{ events: AdminEvent[] }>("/admin/activity");
+
+export const adminServer = () => call<AdminServer>("/admin/server");

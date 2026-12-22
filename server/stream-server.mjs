@@ -618,11 +618,36 @@ function serveFile(req, res, file, mime, headers) {
   stream.pipe(res);
 }
 
+let cacheInfo = { t: 0, files: 0, bytes: 0 };
+async function cacheStats() {
+  if (Date.now() - cacheInfo.t < 30_000) return cacheInfo;
+  let files = 0;
+  let bytes = 0;
+  try {
+    for (const n of await fsp.readdir(CACHE_DIR)) {
+      if (!n.endsWith(".webm")) continue;
+      files++;
+      bytes += (await fsp.stat(path.join(CACHE_DIR, n))).size;
+    }
+  } catch {
+    /* caché aún vacía */
+  }
+  return (cacheInfo = { t: Date.now(), files, bytes });
+}
+
 const accounts = await createAccounts({
   token: TOKEN,
   dataDir: DATA_DIR,
   accessPassword: ACCESS_PASSWORD,
   adminPassword: env.ADMIN_PASSWORD || ACCESS_PASSWORD,
+  info: async () => {
+    const c = await cacheStats();
+    return {
+      uptime: Math.round(process.uptime()),
+      node: process.version,
+      cache: { files: c.files, bytes: c.bytes, max: CACHE_MAX },
+    };
+  },
   requireCode: env.REQUIRE_CODE === "1",
   googleClientId: GOOGLE_CLIENT_ID,
   sessionDays: SESSION_DAYS,
