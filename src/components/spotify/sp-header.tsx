@@ -19,6 +19,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { isGuestUid } from "@/lib/guest";
 import { IS_WEB, WEB_AUDIO } from "@/lib/platform";
 import { openSettings } from "@/lib/store/settings-dialog";
+import {
+  AVATAR_COLORS,
+  AVATAR_EMOJIS,
+  useAvatarStore,
+  useAvatarStyle,
+} from "@/lib/store/avatar";
 
 const TAB_TITLES: Record<string, string> = {
   "/search": "Buscar",
@@ -36,6 +42,10 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const name = user?.displayName || user?.email || "Invitado";
   const guest = isGuestUid(user?.uid);
+  const avatar = useAvatarStyle(user?.uid);
+  const setAvatar = useAvatarStore((s) => s.set);
+  const initial = avatar.emoji || name.slice(0, 1).toUpperCase();
+  const avatarCss = { background: avatar.color } as React.CSSProperties;
   const signOut = async () => {
     setOpen(false);
     try {
@@ -51,21 +61,66 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
         className="sp-avatar"
         aria-label={`${name}: menú de cuenta`}
         aria-expanded={open}
+        style={avatarCss}
         onClick={() => setOpen(!open)}
       >
-        {name.slice(0, 1).toUpperCase()}
+        {initial}
       </button>
       {open && (
         <>
-          <button type="button" aria-label="Cerrar menú" className="sp-scrim" onClick={() => setOpen(false)} />
-          <div className={"sp-menu" + (align === "left" ? " is-left" : "")} role="menu">
+          <button
+            type="button"
+            aria-label="Cerrar menú"
+            className="sp-scrim"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className={"sp-menu" + (align === "left" ? " is-left" : "")}
+            role="menu"
+          >
             <div className="sp-menu-head">
-              <span className="sp-avatar is-big">{name.slice(0, 1).toUpperCase()}</span>
+              <span className="sp-avatar is-big" style={avatarCss}>
+                {initial}
+              </span>
               <span>
                 <b>{name}</b>
                 <small>{guest ? "Perfil de este dispositivo" : "Cuenta"}</small>
               </span>
             </div>
+            {user?.uid && (
+              <div
+                className="sp-avatar-picker"
+                aria-label="Personalizar avatar"
+              >
+                <div>
+                  {AVATAR_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-label={`Color ${c}`}
+                      aria-pressed={avatar.color === c}
+                      className={avatar.color === c ? "is-on" : ""}
+                      style={{ background: c }}
+                      onClick={() => setAvatar(user.uid, { color: c })}
+                    />
+                  ))}
+                </div>
+                <div>
+                  {AVATAR_EMOJIS.map((e) => (
+                    <button
+                      key={e || "inicial"}
+                      type="button"
+                      aria-label={e ? `Emoji ${e}` : "Usar inicial"}
+                      aria-pressed={avatar.emoji === e}
+                      className={avatar.emoji === e ? "is-on" : ""}
+                      onClick={() => setAvatar(user.uid, { emoji: e })}
+                    >
+                      {e || "Aa"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -76,7 +131,11 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
             >
               <Settings /> Ajustes
             </button>
-            <button type="button" role="menuitem" onClick={() => void signOut()}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void signOut()}
+            >
               {guest ? <Users /> : <LogOut />}
               {guest ? "Cambiar de perfil" : "Cerrar sesión"}
             </button>
@@ -92,7 +151,10 @@ export function SpHeader() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const urlQuery = useRouterState({
-    select: (s) => (s.location.pathname === "/search" ? String((s.location.search as { q?: string }).q ?? "") : ""),
+    select: (s) =>
+      s.location.pathname === "/search"
+        ? String((s.location.search as { q?: string }).q ?? "")
+        : "",
   });
   const [value, setValue] = useState(urlQuery);
   const ref = useRef<HTMLInputElement>(null);
@@ -127,16 +189,29 @@ export function SpHeader() {
           <SpBrand />
         </SpLink>
         <div className="sp-history">
-          <SpIcon title="Atrás" className="is-sm" onClick={() => router.history.back()}>
+          <SpIcon
+            title="Atrás"
+            className="is-sm"
+            onClick={() => router.history.back()}
+          >
             <ChevronLeft />
           </SpIcon>
-          <SpIcon title="Adelante" className="is-sm" onClick={() => router.history.forward()}>
+          <SpIcon
+            title="Adelante"
+            className="is-sm"
+            onClick={() => router.history.forward()}
+          >
             <ChevronRight />
           </SpIcon>
         </div>
       </div>
       <div className="sp-top-center">
-        <SpLink to="/" className={"sp-home" + (pathname === "/" ? " is-on" : "")} aria-label="Inicio" title="Inicio">
+        <SpLink
+          to="/"
+          className={"sp-home" + (pathname === "/" ? " is-on" : "")}
+          aria-label="Inicio"
+          title="Inicio"
+        >
           <Home fill={pathname === "/" ? "currentColor" : "none"} />
         </SpLink>
         <form className="sp-search" role="search" onSubmit={submit}>
@@ -154,7 +229,9 @@ export function SpHeader() {
           <span className="sp-search-sep" aria-hidden="true" />
           <SpLink
             to="/explore"
-            className={"sp-browse" + (pathname.startsWith("/explore") ? " is-on" : "")}
+            className={
+              "sp-browse" + (pathname.startsWith("/explore") ? " is-on" : "")
+            }
             aria-label="Explorar"
             title="Explorar"
           >
@@ -165,12 +242,17 @@ export function SpHeader() {
       <div className="sp-top-right">
         <SpLink
           to="/new-releases"
-          className={"sp-pill" + (pathname.startsWith("/new-releases") ? " is-on" : "")}
+          className={
+            "sp-pill" + (pathname.startsWith("/new-releases") ? " is-on" : "")
+          }
         >
           <Sparkles /> Novedades
         </SpLink>
         {dj && (
-          <SpLink to="/dj" className={"sp-pill" + (pathname.startsWith("/dj") ? " is-on" : "")}>
+          <SpLink
+            to="/dj"
+            className={"sp-pill" + (pathname.startsWith("/dj") ? " is-on" : "")}
+          >
             <SlidersHorizontal /> Mini DJ
           </SpLink>
         )}
@@ -199,13 +281,23 @@ export function SpMobileTop() {
           <Account align="left" />
           <h1>{TAB_TITLES[pathname]}</h1>
           {pathname === "/library" && (
-            <SpLink to="/library" search={{ create: "1" }} className="sp-ic sp-mtop-add" aria-label="Crear playlist" title="Crear playlist">
+            <SpLink
+              to="/library"
+              search={{ create: "1" }}
+              className="sp-ic sp-mtop-add"
+              aria-label="Crear playlist"
+              title="Crear playlist"
+            >
               <Plus />
             </SpLink>
           )}
         </>
       ) : (
-        <SpIcon title="Atrás" className="sp-back" onClick={() => router.history.back()}>
+        <SpIcon
+          title="Atrás"
+          className="sp-back"
+          onClick={() => router.history.back()}
+        >
           <ChevronLeft />
         </SpIcon>
       )}

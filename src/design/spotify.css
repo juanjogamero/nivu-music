@@ -2254,6 +2254,40 @@
 .sp-range {
   transition: opacity 0.15s var(--sp-ease);
 }
+/* Selector de avatar (color y emoji) del menú de cuenta */
+.sp-menu > .sp-avatar-picker {
+  display: grid;
+  gap: 8px;
+  padding: 6px 12px 10px;
+  border-bottom: 1px solid var(--sp-line);
+  margin-bottom: 4px;
+}
+.sp-avatar-picker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp-avatar-picker button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.12s var(--sp-ease), border-color 0.15s var(--sp-ease);
+}
+.sp-avatar-picker button:hover {
+  transform: scale(1.1);
+}
+.sp-avatar-picker button.is-on {
+  border-color: #fff;
+}
+
 /* Zonas más escuchadas: aparecen sobre la barra al acercar el ratón */
 .sp-progress {
   position: relative;
