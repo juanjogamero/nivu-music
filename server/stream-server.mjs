@@ -34,6 +34,12 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createAccounts } from "./accounts.mjs";
+import {
+  fetchAudio,
+  enabled as fallbackOn,
+  fallbackStats,
+  instances as fallbackInstances,
+} from "./fallback.mjs";
 import { hit, startMetrics, getMetrics } from "./metrics.mjs";
 import { installLog, addSecret, getLogs, redact } from "./serverlog.mjs";
 import os from "node:os";
@@ -331,6 +337,20 @@ function download(id, low = false) {
         }
       } else {
         ok = await runOnce([]);
+      }
+      if (!ok && fallbackOn(env)) {
+        console.error(
+          `[stream] ${id}: yt-dlp falló, se prueba la alternativa gratuita (Piped)`,
+        );
+        await fsp.rm(work, { recursive: true, force: true });
+        await fsp.mkdir(work, { recursive: true });
+        ok = await fetchAudio({
+          videoId: id.split("~")[0],
+          quality: keyQuality(id),
+          dir: work,
+          env,
+          log: (m) => console.log(`[stream] ${id}: ${m}`),
+        });
       }
       if (!ok) return false;
       const out = (await fsp.readdir(work)).find(
@@ -796,6 +816,35 @@ async function health(force = false) {
           }
         : {},
     );
+  }
+
+  // Alternativa gratuita (Piped)
+  if (!fallbackOn(env))
+    add("piped", "Alternativa gratuita (Piped)", "ok", "Desactivada.");
+  else {
+    const f = fallbackStats;
+    const n = fallbackInstances(env).length;
+    if (f.ok + f.fail === 0)
+      add(
+        "piped",
+        "Alternativa gratuita (Piped)",
+        "ok",
+        `Lista como último recurso (${n} servidores). Aún no se ha usado.`,
+      );
+    else
+      add(
+        "piped",
+        "Alternativa gratuita (Piped)",
+        f.lastOk >= f.lastFail ? "ok" : "warn",
+        f.lastOk >= f.lastFail
+          ? `Funciona: ${f.ok} canciones salvadas${f.lastInstance ? ` (última vía ${f.lastInstance})` : ""}.`
+          : `Sin éxito reciente (${f.fail} intentos fallidos): ${f.lastError}`,
+        f.lastOk >= f.lastFail
+          ? {}
+          : {
+              fix: "Son servidores públicos de terceros y YouTube también los bloquea. Puedes cambiar la lista con PIPED_INSTANCES en .env.",
+            },
+      );
   }
 
   // Salida a YouTube

@@ -69,3 +69,7 @@ Pestañas nuevas de `/admin` (requieren el servidor actualizado):
 Rutas: `GET/POST /admin/config`, `GET /admin/messages`, `GET/POST/DELETE /admin/messages/<id>`, `POST /admin/messages/all`, `GET /admin/logs`, `GET /admin/health`, `POST /admin/ops/(probe-youtube|clear-cache|reset-blocks)`. App: `GET /app/config` (público), `GET/POST /me/<sesión>/inbox`.
 
 **Latidos** (pestaña del panel): una muestra cada 5 s durante 30 min (módulo `server/metrics.mjs`, `GET /admin/metrics`) con CPU, memoria, reacción del servidor (retraso del bucle de eventos), tiempo de respuesta (p95), peticiones por minuto y descargas de YouTube activas/en espera. El corazón y las gráficas pasan a ámbar o rojo si el servidor va justo o saturado.
+
+## Alternativa gratuita cuando YouTube bloquea al servidor (Piped)
+
+Si yt-dlp falla, el servidor pide el audio a servidores públicos de Piped (`server/fallback.mjs`), que tienen otras IP. Es gratis y no necesita ningún aparato en casa, pero es frágil: YouTube también bloquea muchas de esas instancias. Variables opcionales en `.env`: `FALLBACK_PIPED=0` (desactivar) y `PIPED_INSTANCES=https://a,https://b` (lista propia). Su estado aparece en el panel → Estado.
