@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
       -o /home/node/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip \
  && chown -R node:node /opt/ytdlp /home/node/.cache /home/node/.config /cache /data
 WORKDIR /app
-COPY stream-server.mjs accounts.mjs bench.sh probe-yt.sh timing-yt.sh ab-yt.sh rel-yt.sh cpu-yt.py ./
+COPY stream-server.mjs accounts.mjs serverlog.mjs bench.sh probe-yt.sh timing-yt.sh ab-yt.sh rel-yt.sh cpu-yt.py ./
 ENV PORT=8787 CACHE_DIR=/cache YTDLP_BIN=/opt/ytdlp/yt-dlp XDG_CACHE_HOME=/home/node/.cache \
     YTDLP_EXTRA_ARGS="--js-runtimes node"
 # Plugin bgutil (tokens PO de YouTube): habla con el contenedor "bgutil" de docker-compose.
