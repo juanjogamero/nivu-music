@@ -46,7 +46,7 @@ const YTDLP = env.YTDLP_BIN || "yt-dlp";
 const COOKIES = env.YTDLP_COOKIES || "";
 const EXTRA = (env.YTDLP_EXTRA_ARGS || "").split(/\s+/).filter(Boolean);
 // Cliente de YouTube rápido (un solo desafío JS). Vacío = desactivado.
-const FAST = (env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_downgraded").split(/\s+/).filter(Boolean);
+const FAST = (env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_simply").split(/\s+/).filter(Boolean);
 const ACCESS_PASSWORD = env.ACCESS_PASSWORD || "";
 const SESSION_DAYS = Number(env.SESSION_DAYS || 90);
 const MAX_DOWNLOADS = Number(env.MAX_DOWNLOADS || 4);
@@ -91,6 +91,10 @@ const live = new Map();
 // Cola de precarga (ver /prefetch): hasta PREFETCH_CONC extracciones a la vez y
 // nunca mientras haya una descarga pedida por el usuario (la CPU es lo escaso).
 const PREFETCH_CONC = Number(env.PREFETCH_CONC || 2);
+// Si el cliente rápido falla (YouTube lo bloquea a ratos), durante este tiempo se va directo
+// al modo normal en lugar de perder ~3 s en cada canción con un intento que fallará.
+const FAST_COOLDOWN_MS = Number(env.FAST_COOLDOWN_MIN || 10) * 60_000;
+let fastBadUntil = 0;
 const prefetchQueue = [];
 const prefetching = new Set();
 function pumpPrefetch() {
@@ -186,12 +190,18 @@ function download(id, low = false) {
         });
       // Primer intento con el cliente rápido (una sola resolución de desafío JS);
       // si falla antes de conocer el tamaño, se reintenta con el modo normal.
-      let ok = await runOnce(FAST);
-      if (!ok && FAST.length && !entry.size) {
-        console.error(`[stream] ${id}: falló el modo rápido, se reintenta en modo normal`);
-        await fsp.rm(work, { recursive: true, force: true });
-        await fsp.mkdir(work, { recursive: true });
-        if (cookieArgs.length) await fsp.copyFile(COOKIES, cookieArgs[1]).catch(() => {});
+      let ok;
+      if (FAST.length && Date.now() >= fastBadUntil) {
+        ok = await runOnce(FAST);
+        if (!ok && !entry.size) {
+          fastBadUntil = Date.now() + FAST_COOLDOWN_MS;
+          console.error(`[stream] ${id}: falló el modo rápido, se reintenta en modo normal (el rápido se salta ${FAST_COOLDOWN_MS / 60000} min)`);
+          await fsp.rm(work, { recursive: true, force: true });
+          await fsp.mkdir(work, { recursive: true });
+          if (cookieArgs.length) await fsp.copyFile(COOKIES, cookieArgs[1]).catch(() => {});
+          ok = await runOnce([]);
+        }
+      } else {
         ok = await runOnce([]);
       }
       if (!ok) return false;

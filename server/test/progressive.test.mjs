@@ -21,7 +21,8 @@ before(async () => {
     `#!/bin/bash
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="\${a/\\%(ext)s/webm}"; prev="$a"; done
-case "$*" in *retryme*tv_downgraded*|*tv_downgraded*retryme*) exit 1;; esac
+echo "$*" >> "\${CALLS_LOG}"
+case "$*" in *retryme*tv_simply*|*tv_simply*retryme*) exit 1;; esac
 case "$*" in *failme*) echo "NIVU_META ${SIZE} webm"; head -c 1000 /dev/zero > "$out"; sleep 0.3; exit 1;; esac
 echo "NIVU_META ${SIZE} webm"
 : > "$out"
@@ -30,7 +31,7 @@ for i in 1 2 3 4; do head -c 100000 /dev/zero | tr '\\0' "$(printf "\\\\$(printf
     { mode: 0o755 },
   );
   proc = spawn(process.execPath, [path.join(import.meta.dirname, "..", "stream-server.mjs")], {
-    env: { ...process.env, TOKEN, PORT: String(PORT), CACHE_DIR: path.join(dir, "cache"), YTDLP_BIN: fake },
+    env: { ...process.env, TOKEN, PORT: String(PORT), CACHE_DIR: path.join(dir, "cache"), YTDLP_BIN: fake, CALLS_LOG: path.join(dir, "calls.log") },
     stdio: "ignore",
   });
   for (let i = 0; i < 50; i++) {
@@ -96,9 +97,19 @@ test("si yt-dlp falla a medias la conexión se corta (no se sirve basura)", asyn
   assert.ok(err || r.status === 502, "debe fallar o devolver 502");
 });
 
-test("si falla el modo rápido (tv_downgraded) se reintenta en modo normal", async () => {
+test("si falla el modo rápido se reintenta en modo normal y después se salta un rato", async () => {
   const r = await fetch(`${BASE}/${TOKEN}/stream/retryme_000`);
   assert.equal(r.status, 200);
   const buf = Buffer.from(await r.arrayBuffer());
   assert.equal(buf.length, SIZE);
+  const r2 = await fetch(`${BASE}/${TOKEN}/stream/retryme_001`);
+  assert.equal(r2.status, 200);
+  assert.equal(Buffer.from(await r2.arrayBuffer()).length, SIZE);
+  const calls = fs.readFileSync(path.join(dir, "calls.log"), "utf8").split("\n");
+  const fast = (id) => calls.filter((l) => l.includes(id) && l.includes("tv_simply")).length;
+  const all = (id) => calls.filter((l) => l.includes(id)).length;
+  assert.equal(fast("retryme_000"), 1, "la primera canción prueba el modo rápido");
+  assert.equal(all("retryme_000"), 2, "y se reintenta en modo normal");
+  assert.equal(fast("retryme_001"), 0, "la segunda se salta el modo rápido");
+  assert.equal(all("retryme_001"), 1);
 });
