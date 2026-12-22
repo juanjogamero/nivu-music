@@ -1,0 +1,59 @@
+name: Desplegar web
+
+# Publica la web en Cloudflare Pages (proyecto nivu-music) en cada push a main,
+# o a mano desde la pestaña Actions. Necesita dos secretos del repositorio:
+# CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID. Sin ellos se salta sin fallar.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ¿Hay credenciales de Cloudflare?
+        id: creds
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Faltan los secretos CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID: no se despliega."
+          fi
+      - if: steps.creds.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.creds.outputs.ok == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.creds.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.creds.outputs.ok == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Compilar
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          # URLs públicas (no son secretos): servidor de audio y proxy del catálogo.
+          VITE_AUDIO_ORIGIN: https://audio.unespacio.es
+          VITE_CATALOG_PROXY_URL: https://nivu-catalog-proxy.juanjogamero.workers.dev
+        run: pnpm run build
+      - name: Publicar en Cloudflare Pages
+        if: steps.creds.outputs.ok == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name nivu-music --branch main --commit-dirty=true
