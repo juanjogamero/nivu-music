@@ -16,7 +16,7 @@ run() {
   rc=$?
   t1=$(date +%s)
   if [ $rc -eq 0 ]; then echo "OK    $((t1-t0))s  $name"
-  else echo "FALLA $((t1-t0))s  $name  -> $(echo "$out" | grep -m1 -E 'ERROR|WARNING' | cut -c1-110)"; fi
+  else echo "FALLA $((t1-t0))s  $name  -> $( (echo "$out" | grep -m1 ERROR || echo "$out" | grep -m1 WARNING) | cut -c1-150)"; fi
 }
 run "sin cookies, clientes por defecto"
 run "sin cookies, tv_downgraded"   --extractor-args "youtube:player_client=tv_downgraded"
