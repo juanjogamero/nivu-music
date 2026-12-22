@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
@@ -9,9 +15,11 @@ import {
   PauseIcon,
   PlayIcon,
   PlusIcon,
+  Share2Icon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
+import { SHARE_MAX_SONGS, shareUrl } from "@/lib/share-playlist";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -86,7 +94,11 @@ function LibraryContent() {
   } = useLibrary();
   // La vista (Me gusta / una playlist) vive en la URL: así la barra lateral,
   // los accesos rápidos y el botón «atrás» del navegador funcionan igual.
-  const search = useSearch({ strict: false }) as { view?: string; pl?: string; create?: string };
+  const search = useSearch({ strict: false }) as {
+    view?: string;
+    pl?: string;
+    create?: string;
+  };
   const navigate = useNavigate();
   const selectedPlaylistId = search.pl ?? null;
   const likedSongsOpen = search.view === "liked";
@@ -225,32 +237,41 @@ function LibraryContent() {
 
   const inDetail = !!selectedPlaylist || likedSongsOpen;
   return (
-    <div className={IS_WEB ? "sp-libpage flex flex-col gap-5" : "flex flex-col gap-7 px-6 pb-8 pt-4"}>
+    <div
+      className={
+        IS_WEB
+          ? "sp-libpage flex flex-col gap-5"
+          : "flex flex-col gap-7 px-6 pb-8 pt-4"
+      }
+    >
       {IS_WEB ? (
         !inDetail && (
           <header className="sp-libpage-head">
             <h1>Tu biblioteca</h1>
-            <Button onClick={() => setCreateOpen(true)} className="sp-btn is-white is-sm">
+            <Button
+              onClick={() => setCreateOpen(true)}
+              className="sp-btn is-white is-sm"
+            >
               <PlusIcon />
               Crear playlist
             </Button>
           </header>
         )
       ) : (
-      <header className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">Biblioteca</h1>
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            {isGuestUid(user.uid) && user.displayName
-              ? `Perfil de ${user.displayName} · `
-              : ""}
-            Tus canciones, listas, álbumes y artistas guardados en NIVU Music.
-          </p>
-        </div>
-        <Button onClick={() => void signOut()} variant="outline" size="sm">
-          {isGuestUid(user.uid) ? "Cambiar de perfil" : "Cerrar sesión"}
-        </Button>
-      </header>
+        <header className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold tracking-tight">Biblioteca</h1>
+            <p className="mt-1 truncate text-sm text-muted-foreground">
+              {isGuestUid(user.uid) && user.displayName
+                ? `Perfil de ${user.displayName} · `
+                : ""}
+              Tus canciones, listas, álbumes y artistas guardados en NIVU Music.
+            </p>
+          </div>
+          <Button onClick={() => void signOut()} variant="outline" size="sm">
+            {isGuestUid(user.uid) ? "Cambiar de perfil" : "Cerrar sesión"}
+          </Button>
+        </header>
       )}
 
       {loading ? (
@@ -354,7 +375,9 @@ function LibraryContent() {
                 ))}
               </div>
             ) : (
-              <EmptyMessage>Los álbumes que guardes aparecerán aquí.</EmptyMessage>
+              <EmptyMessage>
+                Los álbumes que guardes aparecerán aquí.
+              </EmptyMessage>
             )}
           </section>
 
@@ -393,7 +416,9 @@ function LibraryContent() {
                 ))}
               </div>
             ) : (
-              <EmptyMessage>Los artistas que guardes aparecerán aquí.</EmptyMessage>
+              <EmptyMessage>
+                Los artistas que guardes aparecerán aquí.
+              </EmptyMessage>
             )}
           </section>
 
@@ -505,14 +530,55 @@ function PlaylistDetail({
   onDelete: () => void;
 }) {
   const play = useCallback(() => onPlay(tracks), [onPlay, tracks]);
-  const cover = playlist.thumbnailUrl ?? playlist.songs.find((s) => s.thumbnailUrl)?.thumbnailUrl;
+  const cover =
+    playlist.thumbnailUrl ??
+    playlist.songs.find((s) => s.thumbnailUrl)?.thumbnailUrl;
+  const share = async () => {
+    const url = shareUrl({
+      name: playlist.name,
+      songs: playlist.songs.map((s) => ({
+        id: s.id,
+        title: s.title,
+        artist: s.artistName ?? "",
+      })),
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(
+        playlist.songs.length > SHARE_MAX_SONGS
+          ? `Enlace copiado (incluye las primeras ${SHARE_MAX_SONGS} canciones)`
+          : "Enlace copiado: quien lo abra podrá guardar la lista",
+      );
+    } catch {
+      window.prompt("Copia este enlace:", url);
+    }
+  };
   const deleteAction = useMemo(
     () => (
-      <Button onClick={onDelete} variant="ghost" size="icon" className="sp-hero-btn" aria-label={`Eliminar ${playlist.name}`}>
-        <Trash2Icon />
-      </Button>
+      <>
+        <Button
+          onClick={() => void share()}
+          variant="ghost"
+          size="icon"
+          className="sp-hero-btn"
+          aria-label={`Compartir ${playlist.name}`}
+          disabled={playlist.songs.length === 0}
+        >
+          <Share2Icon />
+        </Button>
+        <Button
+          onClick={onDelete}
+          variant="ghost"
+          size="icon"
+          className="sp-hero-btn"
+          aria-label={`Eliminar ${playlist.name}`}
+        >
+          <Trash2Icon />
+        </Button>
+      </>
     ),
-    [onDelete, playlist.name],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onDelete, playlist],
   );
   if (IS_WEB) {
     return (
@@ -528,7 +594,9 @@ function PlaylistDetail({
         {tracks.length ? (
           <LibraryTrackList tracks={tracks} onRemove={onRemove} />
         ) : (
-          <EmptyMessage>Esta lista está vacía. Añade canciones desde «Me gusta».</EmptyMessage>
+          <EmptyMessage>
+            Esta lista está vacía. Añade canciones desde «Me gusta».
+          </EmptyMessage>
         )}
       </section>
     );
@@ -617,7 +685,9 @@ function LikedSongsDetail({
             onAddToPlaylist={onAddToPlaylist}
           />
         ) : (
-          <EmptyMessage>Las canciones que marques con «Me gusta» aparecerán aquí.</EmptyMessage>
+          <EmptyMessage>
+            Las canciones que marques con «Me gusta» aparecerán aquí.
+          </EmptyMessage>
         )}
       </section>
     );
@@ -709,7 +779,13 @@ function LibraryTrackList({
   const playing = usePlaybackStore((state) => state.playing);
 
   return (
-    <div className={IS_WEB ? "sp-libtracks px-2" : "overflow-hidden rounded-xl border border-w075 bg-w020"}>
+    <div
+      className={
+        IS_WEB
+          ? "sp-libtracks px-2"
+          : "overflow-hidden rounded-xl border border-w075 bg-w020"
+      }
+    >
       {tracks.map((track, index) => {
         const active = activeVideoId === track.id;
         return (
