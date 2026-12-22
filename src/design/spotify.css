@@ -2254,6 +2254,56 @@
 .sp-range {
   transition: opacity 0.15s var(--sp-ease);
 }
+/* Sugerencias de búsqueda (escritorio) */
+.sp-search {
+  position: relative;
+}
+.sp-suggest {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 62;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: 8px;
+  background: #282828;
+  box-shadow: 0 16px 24px rgba(0, 0, 0, 0.3), 0 6px 8px rgba(0, 0, 0, 0.2);
+  animation: sp-pop 0.14s var(--sp-ease) both;
+  transform-origin: top center;
+}
+.sp-suggest button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-suggest button.is-active,
+.sp-suggest button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.sp-suggest button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--sp-sub);
+}
+.sp-suggest button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Selector de avatar (color y emoji) del menú de cuenta */
 .sp-menu > .sp-avatar-picker {
   display: grid;

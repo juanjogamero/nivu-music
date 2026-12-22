@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { frostedSurface } from "@/components/ui/frosted";
 import { useSearchHistory } from "@/lib/store/search-history";
+import { useSearchSuggestions } from "@/lib/use-search-suggestions";
 import { usePlaybackStore } from "@/lib/store/playback";
 import { cn } from "@/lib/utils";
 import type {
@@ -74,7 +75,6 @@ const FILTER_LABELS: Record<SearchFilter, string> = {
   playlists: "Playlists",
   videos: "Vídeos",
 };
-const HISTORY_LIMIT = 5;
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [debounced, setDebounced] = useState(value);
@@ -108,7 +108,11 @@ function SearchPage() {
       </div>
 
       <div className="flex flex-col gap-3">
-        <SearchField filter={filter} urlQ={q} className="sp-search-page-field w-full" />
+        <SearchField
+          filter={filter}
+          urlQ={q}
+          className="sp-search-page-field w-full"
+        />
         <div className="flex items-center gap-3">
           <FilterBar filter={filter} />
         </div>
@@ -272,7 +276,10 @@ function AllResults({ data }: { data: SearchResults }) {
   // Deja listas las primeras canciones de la búsqueda: lo habitual es pulsar una de ellas.
   const songsSection = sections.find((s) => s.filter === "songs");
   useEffect(() => {
-    warmItems([...(topResult ? [topResult] : []), ...(songsSection?.items ?? [])], 5);
+    warmItems(
+      [...(topResult ? [topResult] : []), ...(songsSection?.items ?? [])],
+      5,
+    );
   }, [topResult, songsSection?.items]);
 
   const hasAny = Boolean(topResult) || sections.some((s) => s.items.length > 0);
@@ -366,9 +373,14 @@ function TopResultHero({
     try {
       const tracks = await fetchWatchQueue(action.playlistId);
       if (tracks.length) store.playShelfItems(tracks, 0);
-      else toast.error("No se pudo iniciar la reproducción: no se encontraron canciones.");
+      else
+        toast.error(
+          "No se pudo iniciar la reproducción: no se encontraron canciones.",
+        );
     } catch (e) {
-      toast.error(`No se pudo iniciar la reproducción: ${(e as Error).message}`);
+      toast.error(
+        `No se pudo iniciar la reproducción: ${(e as Error).message}`,
+      );
     } finally {
       setPending(false);
     }
@@ -472,7 +484,9 @@ function TopResultHero({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="px-1 text-xl font-semibold tracking-tight">Mejor resultado</h2>
+      <h2 className="px-1 text-xl font-semibold tracking-tight">
+        Mejor resultado
+      </h2>
       {item.kind === "song" || item.kind === "video" ? (
         <TrackContextMenu item={item}>{card}</TrackContextMenu>
       ) : (
@@ -537,7 +551,6 @@ function SearchField({
   const debounced = useDebounced(value, 300);
   const userTypedRef = useRef(false);
 
-  const history = useSearchHistory((s) => s.items);
   const pushHistory = useSearchHistory((s) => s.push);
   const clearHistory = useSearchHistory((s) => s.clear);
 
@@ -573,13 +586,11 @@ function SearchField({
     inputRef.current?.focus();
   }, []);
 
-  const suggestions = useMemo(() => {
-    const q = value.trim().toLowerCase();
-    if (!q) return history.slice(0, HISTORY_LIMIT);
-    return history
-      .filter((h) => h.toLowerCase().includes(q) && h.toLowerCase() !== q)
-      .slice(0, HISTORY_LIMIT);
-  }, [history, value]);
+  const suggestionItems = useSearchSuggestions(value);
+  const suggestions = useMemo(
+    () => suggestionItems.map((x) => x.text),
+    [suggestionItems],
+  );
 
   useEffect(() => {
     setActiveIdx(-1);
@@ -697,7 +708,11 @@ function SearchField({
                   onClick={() => submitQuery(h)}
                   onMouseEnter={() => setActiveIdx(i)}
                 >
-                  <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+                  {suggestionItems[i]?.kind === "history" ? (
+                    <HistoryIcon className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+                  )}
                   <span className="truncate">{h}</span>
                 </button>
               </li>
@@ -728,7 +743,9 @@ function SearchField({
 
 function NoResults({ query }: { query: string }) {
   return (
-    <p className="text-sm text-muted-foreground">No hay resultados para «{query}».</p>
+    <p className="text-sm text-muted-foreground">
+      No hay resultados para «{query}».
+    </p>
   );
 }
 

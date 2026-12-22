@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  History,
   Home,
   LogOut,
   Plus,
@@ -19,6 +20,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { isGuestUid } from "@/lib/guest";
 import { IS_WEB, WEB_AUDIO } from "@/lib/platform";
 import { openSettings } from "@/lib/store/settings-dialog";
+import { useSearchSuggestions } from "@/lib/use-search-suggestions";
+import { useSearchHistory } from "@/lib/store/search-history";
 import {
   AVATAR_COLORS,
   AVATAR_EMOJIS,
@@ -174,12 +177,57 @@ export function SpHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const pushHistory = useSearchHistory((st) => st.push);
+  const [focused, setFocused] = useState(false);
+  const [active, setActive] = useState(-1);
+  const suggestions = useSearchSuggestions(value);
+  const typedRef = useRef(false);
+
+  // Resultados en vivo: mientras escribes, la página de búsqueda se va actualizando.
+  useEffect(() => {
+    if (!typedRef.current) return;
     const q = value.trim();
+    if (q.length < 2 || q === urlQuery) return;
+    const id = setTimeout(() => {
+      void router.navigate({
+        to: "/search",
+        search: { q },
+        replace: pathname === "/search",
+      });
+    }, 350);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  useEffect(() => setActive(-1), [suggestions.length, focused]);
+
+  const run = (text: string) => {
+    const q = text.trim();
     if (!q) return;
+    pushHistory(q);
+    typedRef.current = false;
+    setValue(q);
+    setFocused(false);
     void router.navigate({ to: "/search", search: { q } });
     ref.current?.blur();
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(active >= 0 && suggestions[active] ? suggestions[active].text : value);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setFocused(false);
+      ref.current?.blur();
+    } else if (e.key === "ArrowDown" && suggestions.length) {
+      e.preventDefault();
+      setActive((i) => Math.min(i + 1, suggestions.length - 1));
+    } else if (e.key === "ArrowUp" && suggestions.length) {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, -1));
+    }
   };
 
   return (
@@ -223,8 +271,41 @@ export function SpHeader() {
             placeholder="¿Qué quieres escuchar?"
             aria-label="Buscar música"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            autoComplete="off"
+            onChange={(e) => {
+              typedRef.current = true;
+              setValue(e.target.value);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onKeyDown={onKeyDown}
           />
+          {focused && suggestions.length > 0 && (
+            <ul
+              className="sp-suggest"
+              role="listbox"
+              aria-label="Sugerencias de búsqueda"
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {suggestions.map((sg, i) => (
+                <li
+                  key={sg.kind + sg.text}
+                  role="option"
+                  aria-selected={i === active}
+                >
+                  <button
+                    type="button"
+                    className={i === active ? "is-active" : ""}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => run(sg.text)}
+                  >
+                    {sg.kind === "history" ? <History /> : <Search />}
+                    <span>{sg.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <kbd>Ctrl K</kbd>
           <span className="sp-search-sep" aria-hidden="true" />
           <SpLink
