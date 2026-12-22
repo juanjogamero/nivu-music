@@ -7,14 +7,17 @@ cd "$(dirname "$0")"
 TITLE="nivu-collab-lists"
 
 find_id() {
-  npx --yes wrangler@4 kv namespace list 2>/dev/null | node -e '
+  local out
+  out="$(npx --yes wrangler@4 kv namespace list 2>&1)" || { echo "wrangler kv namespace list falló:" >&2; echo "$out" | tail -15 >&2; return 1; }
+  printf '%s' "$out" | node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
-      const a = JSON.parse(s); const f = a.find(x => x.title.endsWith("'"$TITLE"'"));
+      let a; try { a = JSON.parse(s.slice(s.indexOf("["))); } catch { process.exit(1); }
+      const f = a.find(x => x.title.endsWith("'"$TITLE"'"));
       process.stdout.write(f ? f.id : "");
     });'
 }
 
-ID="$(find_id)"
+ID="$(find_id)" || exit 1
 if [ -z "$ID" ]; then
   npx --yes wrangler@4 kv namespace create "$TITLE" >/dev/null
   ID="$(find_id)"
