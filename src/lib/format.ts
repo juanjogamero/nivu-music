@@ -28,3 +28,14 @@ export function formatDateTime(unixMs: number): string {
     timeStyle: "short",
   });
 }
+
+/** "3 minutes, 6 seconds" / "1 hour, 5 minutes" (lo que devuelve YouTube Music) → "3 min 6 s" / "1 h 5 min". */
+export function esDuration(text?: string | null): string | undefined {
+  if (!text) return undefined;
+  if (!/\b(hours?|minutes?|seconds?)\b/i.test(text)) return text;
+  return text
+    .replace(/,/g, "")
+    .replace(/\bhours?\b/gi, "h")
+    .replace(/\bminutes?\b/gi, "min")
+    .replace(/\bseconds?\b/gi, "s");
+}

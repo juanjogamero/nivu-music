@@ -18,16 +18,13 @@ import { toast } from "sonner";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { NpSeek } from "@/components/spotify/np-seek";
 import { LyricsPanel } from "@/components/spotify/sp-lyrics";
 import { useNpUi } from "@/lib/store/np-ui";
 import { SpSleep } from "@/components/spotify/sp-sleep";
 import { SpAudio } from "@/components/spotify/sp-audio";
 import { SpDownloadButton } from "@/components/spotify/sp-download";
-import {
-  PlayGlyph,
-  SpSlider,
-  usePlayerState,
-} from "@/components/spotify/sp-player";
+import { PlayGlyph, usePlayerState } from "@/components/spotify/sp-player";
 import { QueueBody } from "@/components/layout/queue-panel";
 import { PlayerMoreMenu } from "@/components/layout/player-more-menu";
 import { formatTime, repeatLabel } from "@/components/layout/player-bar";
@@ -290,7 +287,7 @@ export function SpNowPlaying() {
 
         <div className="np-progress">
           <span>{formatTime(shown)}</span>
-          <SpSlider
+          <NpSeek
             label="Posición de la canción"
             value={shown}
             max={duration}
@@ -377,12 +374,13 @@ export function SpNowPlaying() {
                   <Volume2 />
                 )}
               </SpIcon>
-              <SpSlider
+              <NpSeek
                 label="Volumen"
                 value={vol}
                 max={1}
                 step={0.01}
                 onChange={setVolume}
+                onCommit={setVolume}
                 className="is-volume"
               />
             </div>

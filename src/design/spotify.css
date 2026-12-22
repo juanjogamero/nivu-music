@@ -3200,3 +3200,13 @@
 .np-tools .sp-ic.is-on { background: rgba(255, 255, 255, 0.16); }
 .np-vol { margin-left: 8px; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.18); width: 170px; }
 .np.is-wide .np-panel { height: min(46vw, 58dvh, 520px); }
+
+/* barra propia de «Reproducir» */
+.np-seek { position: relative; width: 100%; height: 22px; cursor: pointer; touch-action: none; outline: none; }
+.np-seek::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.np-seek-fill { position: absolute; left: 0; top: 8px; height: 6px; border-radius: 3px; background: #fff; }
+.np-seek-thumb { position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); transition: transform 0.12s var(--sp-ease); }
+.np-seek:hover .np-seek-thumb, .np-seek:active .np-seek-thumb, .np-seek:focus-visible .np-seek-thumb { transform: scale(1.25); }
+.np-seek:focus-visible::before { outline: 2px solid #fff; outline-offset: 3px; }
+.np-seek.is-disabled { opacity: 0.5; cursor: default; }
+.np-vol .np-seek { flex: 1; }

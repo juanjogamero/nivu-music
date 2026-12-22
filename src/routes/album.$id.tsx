@@ -5,6 +5,7 @@ import { AlertCircleIcon } from "lucide-react";
 import { fetchAlbum } from "@/lib/innertube/album";
 import { EntityHeader } from "@/components/shared/entity-header";
 import { AlbumMoreMenu } from "@/components/shared/album-menu";
+import { esDuration } from "@/lib/format";
 import { TrackList } from "@/components/shared/track-list";
 import { JumpToCurrentButton } from "@/components/shared/jump-to-current-button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,16 +65,18 @@ function AlbumPageView() {
     data.trackCount
       ? `${data.trackCount} ${data.trackCount === 1 ? "canción" : "canciones"}`
       : undefined,
-    data.duration,
+    esDuration(data.duration),
   ].filter(Boolean) as string[];
 
   // Album rows don't carry a per-track thumbnail (the cover is shared at
   // the album level), so before queuing we backfill each row with the
   // album cover. Without this the player card and background cover render
   // empty for tracks played from an album page.
-  const tracksWithCover = data.tracks.map((t) =>
-    t.thumbnails.length > 0 ? t : { ...t, thumbnails: data.thumbnails },
-  );
+  const tracksWithCover = data.tracks.map((t) => ({
+    ...t,
+    thumbnails: t.thumbnails.length > 0 ? t.thumbnails : data.thumbnails,
+    artists: t.artists?.length ? t.artists : data.artists,
+  }));
 
   return (
     <div className="flex flex-col gap-8 px-6 pb-6 pt-3">
@@ -90,9 +93,7 @@ function AlbumPageView() {
         onShuffle={() => {
           if (tracksWithCover.length > 0) {
             const start = Math.floor(Math.random() * tracksWithCover.length);
-            usePlaybackStore
-              .getState()
-              .playShelfItems(tracksWithCover, start);
+            usePlaybackStore.getState().playShelfItems(tracksWithCover, start);
             usePlaybackStore.getState().setShuffle(true);
           }
         }}
