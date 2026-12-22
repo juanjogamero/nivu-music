@@ -114,7 +114,7 @@ test("si falla el modo rápido se reintenta en modo normal y después se salta u
   assert.equal(all("retryme_001"), 1);
 });
 
-test("si YouTube bloquea, las precargas se pausan pero las canciones del usuario siguen funcionando", async () => {
+test("si YouTube bloquea: precargas en pausa, 503 inmediato con /status y recuperación tras el respiro", async () => {
   const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "nivu-block-"));
   const fake2 = path.join(d2, "fake-ytdlp");
   fs.writeFileSync(
@@ -130,7 +130,7 @@ echo "NIVU_META 1000 webm"; head -c 1000 /dev/zero > "$out"
   );
   const port = PORT + 7;
   const p2 = spawn(process.execPath, [path.join(import.meta.dirname, "..", "stream-server.mjs")], {
-    env: { ...process.env, TOKEN, PORT: String(port), CACHE_DIR: path.join(d2, "cache"), YTDLP_BIN: fake2, PREFETCH_GAP_MS: "0", YTDLP_FAST_ARGS: "" },
+    env: { ...process.env, TOKEN, PORT: String(port), CACHE_DIR: path.join(d2, "cache"), YTDLP_BIN: fake2, PREFETCH_GAP_MS: "0", YTDLP_FAST_ARGS: "", USER_BLOCK_COOLDOWN_MS: "2500" },
     stdio: "ignore",
   });
   try {
@@ -144,9 +144,17 @@ echo "NIVU_META 1000 webm"; head -c 1000 /dev/zero > "$out"
     await new Promise((r) => setTimeout(r, 1200));
     const calls = fs.readFileSync(path.join(d2, "calls.log"), "utf8");
     assert.ok(!calls.includes("okpre_1"), "con bloqueos activos la precarga no debe lanzar yt-dlp");
+    const st = await (await fetch(`${b}/status`)).json();
+    assert.equal(st.blocked, true, "/status avisa del bloqueo");
+    const r0 = await fetch(`${b}/stream/user_1`);
+    assert.equal(r0.status, 503, "durante el respiro se responde 503 sin lanzar yt-dlp");
+    assert.ok(!fs.readFileSync(path.join(d2, "calls.log"), "utf8").includes("user_1"));
+    await new Promise((r) => setTimeout(r, 1500));
     const r = await fetch(`${b}/stream/user_1`);
-    assert.equal(r.status, 200, "la canción pedida por el usuario sí se extrae");
+    assert.equal(r.status, 200, "pasado el respiro se prueba y funciona");
     await r.arrayBuffer();
+    const st2 = await (await fetch(`${b}/status`)).json();
+    assert.equal(st2.blocked, false, "tras un éxito se limpia el bloqueo");
   } finally {
     p2.kill();
   }

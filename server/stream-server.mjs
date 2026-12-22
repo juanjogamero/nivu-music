@@ -105,11 +105,16 @@ const PREFETCH_PAUSE_MS = Number(env.PREFETCH_PAUSE_MIN || 10) * 60_000;
 let nextPrefetchAt = 0;
 let prefetchPausedUntil = 0;
 let pumpTimer = null;
+// Con bloqueos activos, las canciones nuevas piden un respiro: se responde 503 al momento
+// (sin gastar ~10 s de CPU en una extracción condenada) y pasado el respiro se prueba una.
+const USER_BLOCK_MS = Number(env.USER_BLOCK_COOLDOWN_MS ?? 60_000);
+let userBlockedUntil = 0;
 const blockHits = [];
 function noteBlock() {
   const now = Date.now();
   blockHits.push(now);
   while (blockHits.length && now - blockHits[0] > 120_000) blockHits.shift();
+  if (blockHits.length >= 3) userBlockedUntil = Math.max(userBlockedUntil, now + USER_BLOCK_MS);
   if (blockHits.length >= 3 && now >= prefetchPausedUntil) {
     prefetchPausedUntil = now + PREFETCH_PAUSE_MS;
     console.error(`[stream] YouTube está bloqueando (${blockHits.length} avisos en 2 min): precargas en pausa ${PREFETCH_PAUSE_MS / 60000} min`);
@@ -253,6 +258,9 @@ function download(id, low = false) {
         return false;
       }
       await fsp.rename(path.join(work, out), final);
+      blockHits.length = 0;
+      userBlockedUntil = 0;
+      prefetchPausedUntil = 0;
       if (entry.size) {
         const got = (await fsp.stat(final)).size;
         if (got !== entry.size) console.error(`[stream] ${id}: tamaño anunciado ${entry.size} ≠ final ${got}`);
@@ -557,7 +565,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "método no permitido");
     if (url.pathname === "/health") return text(200, "ok");
 
-    const m = /^\/([^/]+)\/(stream|prefetch|check)(?:\/([^/]+))?$/.exec(url.pathname);
+    const m = /^\/([^/]+)\/(stream|prefetch|check|status)(?:\/([^/]+))?$/.exec(url.pathname);
     let seg = "";
     try {
       seg = m ? decodeURIComponent(m[1]) : "";
@@ -569,6 +577,10 @@ const server = http.createServer(async (req, res) => {
     if (rateLimited(ip)) return text(429, "demasiadas peticiones");
     const [, , kind, id] = m;
     if (kind === "check") return text(200, "ok");
+    if (kind === "status") {
+      const retryIn = Math.max(0, Math.ceil((userBlockedUntil - Date.now()) / 1000));
+      return text(200, JSON.stringify({ blocked: retryIn > 0, retryIn }));
+    }
     if (!id) return text(404, "no encontrado");
     if (!ID_RE.test(id)) return text(400, "videoId no válido");
 
@@ -590,6 +602,7 @@ const server = http.createServer(async (req, res) => {
     if (!fs.existsSync(file)) {
       const qi = prefetchQueue.indexOf(id);
       if (qi >= 0) prefetchQueue.splice(qi, 1);
+      if (Date.now() < userBlockedUntil && !inflight.has(id)) return text(503, "bloqueo temporal de YouTube");
       prefetching.delete(id); // si ya se estaba precargando, ahora es una petición real
       const job = download(id);
       const entry = live.get(id);

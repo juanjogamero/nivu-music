@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useLibrary } from "@/hooks/useLibrary";
 import { toggleLiked } from "@/lib/like-actions";
 import { getSavedSongIdsSet } from "@/lib/saved-song";
-import { streamUrlFor } from "@/lib/stream";
+import { fetchStreamStatus, streamUrlFor } from "@/lib/stream";
 import { useQueueExtension } from "@/lib/queue-extension";
 import { AudioGraph, canSelectOutputDevice } from "@/lib/audio-graph";
 import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
@@ -374,43 +374,58 @@ export function useAudioEngine() {
         console.error("[audio] element error:", msg, "src=", el.currentSrc);
       }
 
-      // One automatic retry of the SAME track before giving up. Most
-      // first-play failures are a transient googlevideo 403 on the media
-      // URL: the stream server drops the failed entry immediately, so a
-      // re-fetch spawns a fresh yt-dlp resolve that usually succeeds —
-      // exactly what a manual re-click does. Only retry a track the user
-      // actively wants playing, and only once per track instance.
-      {
-        const s0 = store();
-        const cur0 = s0.index >= 0 ? s0.queue[s0.index] : undefined;
-        const key0 = cur0 ? `${cur0.videoId}:${s0.index}` : null;
-        if (s0.playing && key0 && retriedTrackRef.current !== key0) {
-          retriedTrackRef.current = key0;
-          if (import.meta.env.DEV) {
-            console.warn("[audio] retrying", key0, "after error:", msg);
+      // Si el servidor avisa de que YouTube bloquea canciones nuevas, no tiene
+      // sentido reintentar ni saltar a la siguiente: cada intento solo empeora el bloqueo.
+      const continueAfterError = () => {
+        // One automatic retry of the SAME track before giving up. Most
+        // first-play failures are a transient googlevideo 403 on the media
+        // URL: the stream server drops the failed entry immediately, so a
+        // re-fetch spawns a fresh yt-dlp resolve that usually succeeds —
+        // exactly what a manual re-click does. Only retry a track the user
+        // actively wants playing, and only once per track instance.
+        {
+          const s0 = store();
+          const cur0 = s0.index >= 0 ? s0.queue[s0.index] : undefined;
+          const key0 = cur0 ? `${cur0.videoId}:${s0.index}` : null;
+          if (s0.playing && key0 && retriedTrackRef.current !== key0) {
+            retriedTrackRef.current = key0;
+            if (import.meta.env.DEV) {
+              console.warn("[audio] retrying", key0, "after error:", msg);
+            }
+            store().setStatus("loading");
+            // Small delay so a truly-dead source doesn't hot-loop; also
+            // gives the server a beat to tear down the failed download.
+            window.setTimeout(() => setRetryNonce((n) => n + 1), 400);
+            return;
           }
-          store().setStatus("loading");
-          // Small delay so a truly-dead source doesn't hot-loop; also
-          // gives the server a beat to tear down the failed download.
-          window.setTimeout(() => setRetryNonce((n) => n + 1), 400);
+        }
+
+        store().setStatus("error", msg);
+
+        // Auto-advance: if the user wanted playback and we have a next
+        // track, try it. Stop after 3 consecutive failures so a dead
+        // network or a poisoned playlist doesn't burn through everything.
+        const s = store();
+        const hasNext = s.index >= 0 && s.index + 1 < s.queue.length;
+        consecutiveErrorsRef.current += 1;
+        if (s.playing && hasNext && consecutiveErrorsRef.current <= 3) {
+          // Keep `playing: true` so the new track auto-resumes.
+          s.next();
+        } else {
+          s.setPlaying(false);
+        }
+      };
+      void fetchStreamStatus().then((st) => {
+        if (st?.blocked) {
+          store().setStatus(
+            "error",
+            "YouTube está bloqueando temporalmente las canciones nuevas. Las que ya has escuchado siguen funcionando. Inténtalo de nuevo en un minuto.",
+          );
+          store().setPlaying(false);
           return;
         }
-      }
-
-      store().setStatus("error", msg);
-
-      // Auto-advance: if the user wanted playback and we have a next
-      // track, try it. Stop after 3 consecutive failures so a dead
-      // network or a poisoned playlist doesn't burn through everything.
-      const s = store();
-      const hasNext = s.index >= 0 && s.index + 1 < s.queue.length;
-      consecutiveErrorsRef.current += 1;
-      if (s.playing && hasNext && consecutiveErrorsRef.current <= 3) {
-        // Keep `playing: true` so the new track auto-resumes.
-        s.next();
-      } else {
-        s.setPlaying(false);
-      }
+        continueAfterError();
+      });
     };
     const onPlaying = (e: Event) => {
       if (!isActive(e)) return;
@@ -749,51 +764,54 @@ export function useAudioEngine() {
     let dispose: (() => void) | undefined;
     void (async () => {
       const { listen } = await import("@tauri-apps/api/event");
-      const unlisten = await listen<{ action: string; position?: number }>("media-control", (e) => {
-      const store = usePlaybackStore.getState();
-      switch (e.payload.action) {
-        case "play":
-          store.setPlaying(true);
-          break;
-        case "pause":
-        case "stop":
-          store.setPlaying(false);
-          break;
-        case "toggle":
-          store.toggle();
-          break;
-        case "next":
-          store.next();
-          break;
-        case "previous":
-          store.prev();
-          break;
-        case "seek":
-          if (typeof e.payload.position === "number")
-            store.seek(e.payload.position);
-          break;
-        // The three below only exist on the Windows taskbar thumbnail
-        // toolbar (see src-tauri/src/thumbbar.rs); SMTC has no such buttons.
-        case "shuffle":
-          store.setShuffle(!store.shuffle);
-          break;
-        case "repeat":
-          store.cycleRepeat();
-          break;
-        case "like": {
-          const t = store.index >= 0 ? store.queue[store.index] : undefined;
-          if (!t) break;
-          const wasLiked = getSavedSongIdsSet(songs).has(t.videoId);
-          void toggleLiked({
-            toggleSong,
-            videoId: t.videoId,
-            wasLiked,
-            track: t,
-          }).catch((err) => toast.error(String(err)));
-          break;
-        }
-      }
-      });
+      const unlisten = await listen<{ action: string; position?: number }>(
+        "media-control",
+        (e) => {
+          const store = usePlaybackStore.getState();
+          switch (e.payload.action) {
+            case "play":
+              store.setPlaying(true);
+              break;
+            case "pause":
+            case "stop":
+              store.setPlaying(false);
+              break;
+            case "toggle":
+              store.toggle();
+              break;
+            case "next":
+              store.next();
+              break;
+            case "previous":
+              store.prev();
+              break;
+            case "seek":
+              if (typeof e.payload.position === "number")
+                store.seek(e.payload.position);
+              break;
+            // The three below only exist on the Windows taskbar thumbnail
+            // toolbar (see src-tauri/src/thumbbar.rs); SMTC has no such buttons.
+            case "shuffle":
+              store.setShuffle(!store.shuffle);
+              break;
+            case "repeat":
+              store.cycleRepeat();
+              break;
+            case "like": {
+              const t = store.index >= 0 ? store.queue[store.index] : undefined;
+              if (!t) break;
+              const wasLiked = getSavedSongIdsSet(songs).has(t.videoId);
+              void toggleLiked({
+                toggleSong,
+                videoId: t.videoId,
+                wasLiked,
+                track: t,
+              }).catch((err) => toast.error(String(err)));
+              break;
+            }
+          }
+        },
+      );
       if (cancelled) unlisten();
       else dispose = unlisten;
     })();

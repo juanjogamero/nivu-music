@@ -52,3 +52,21 @@ export async function streamUrlFor(videoId: string): Promise<string> {
   const base = await getStreamBaseUrl();
   return `${base}/stream/${encodeURIComponent(videoId)}?ephemeral=1`;
 }
+
+/** Estado del servidor de audio: `blocked` si YouTube está bloqueando canciones nuevas. */
+export async function fetchStreamStatus(): Promise<{
+  blocked: boolean;
+  retryIn: number;
+} | null> {
+  try {
+    const base = await getStreamBaseUrl();
+    const r = await fetch(`${base}/status`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { blocked?: boolean; retryIn?: number };
+    return { blocked: !!j.blocked, retryIn: Number(j.retryIn ?? 0) };
+  } catch {
+    return null;
+  }
+}
