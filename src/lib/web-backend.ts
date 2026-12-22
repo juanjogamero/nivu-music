@@ -85,7 +85,8 @@ const emptyDb = (): Db => ({
 // La base única de versiones anteriores pasa al primer perfil.
 const dbKeyFor = (uid: string) => `${LEGACY_KEY}:${uid || "sin-usuario"}`;
 const isLegacyOwner = (uid: string) =>
-  uid === LEGACY_GUEST_UID || (PROFILES[0] !== undefined && uid === profileUid(PROFILES[0]));
+  uid === LEGACY_GUEST_UID ||
+  (PROFILES[0] !== undefined && uid === profileUid(PROFILES[0]));
 
 let dbPromise: Promise<Db> | null = null;
 let dbKey = dbKeyFor(getActiveUid());
@@ -311,8 +312,7 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
   library_pending_tracks(db, { limit }) {
     return Object.values(db.tracks)
       .filter(
-        (t) =>
-          t.syncStatus !== "synced" && (t.isLiked || t.deletedAt !== null),
+        (t) => t.syncStatus !== "synced" && (t.isLiked || t.deletedAt !== null),
       )
       .sort((a, b) => a.updatedAt - b.updatedAt)
       .slice(0, limit)
@@ -405,7 +405,19 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
     return null;
   },
 
-  library_upsert_playlist(db, { playlist }) {
+  library_upsert_playlist(db, args) {
+    // Los llamadores pasan los argumentos «planos» ({ playlist: meta, tracks,
+    // updatedAt, synced }); se admite también la forma anidada antigua.
+    const nested = (args.playlist as Args | undefined)?.playlist as
+      Args | undefined;
+    const playlist: Args = nested
+      ? (args.playlist as Args)
+      : {
+          playlist: args.playlist,
+          tracks: args.tracks ?? [],
+          updatedAt: args.updatedAt,
+          synced: args.synced,
+        };
     const meta = { ...(playlist.playlist as Args) };
     const id = meta.id as string | undefined;
     if (!id) throw new Error("playlist id is required");
@@ -435,7 +447,7 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
       };
     }
     const keep = new Set<string>();
-    (playlist.tracks as Args[]).forEach((track, index) => {
+    ((playlist.tracks ?? []) as Args[]).forEach((track, index) => {
       const trackId = track?.id as string | undefined;
       if (!trackId || trackId.length > 64) {
         throw new Error(`invalid playlist track id: ${trackId}`);
@@ -481,7 +493,8 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
     if (entityType) validateEntity(entityType, "x");
     return Object.values(db.entities)
       .filter(
-        (e) => e.deletedAt === null && (!entityType || e.entityType === entityType),
+        (e) =>
+          e.deletedAt === null && (!entityType || e.entityType === entityType),
       )
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .map(publicEntity);
@@ -490,7 +503,8 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
   library_list_playlist_tracks(db, { playlistId }) {
     return Object.values(db.items)
       .filter(
-        (i) => i.deletedAt === null && (!playlistId || i.playlistId === playlistId),
+        (i) =>
+          i.deletedAt === null && (!playlistId || i.playlistId === playlistId),
       )
       .sort(
         (a, b) =>
@@ -574,7 +588,8 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
 
   library_queue_entity_delete(db, { entityType, id, deletedAt }) {
     validateEntity(entityType, id);
-    if (!(deletedAt > 0)) throw new Error("a valid deletion timestamp is required");
+    if (!(deletedAt > 0))
+      throw new Error("a valid deletion timestamp is required");
     const key = entityKey(entityType, id);
     const row = db.entities[key];
     if (!row) {
@@ -606,7 +621,9 @@ const handlers: Record<string, (db: Db, a: Args) => unknown> = {
 
   library_queue_playlist_track_delete(db, { playlistId, trackId, deletedAt }) {
     if (!playlistId || !trackId || !(deletedAt > 0)) {
-      throw new Error("valid playlist id, track id, and deletion timestamp are required");
+      throw new Error(
+        "valid playlist id, track id, and deletion timestamp are required",
+      );
     }
     const k = itemKey(playlistId, trackId);
     const row = db.items[k];
@@ -684,7 +701,10 @@ const desktopOnly: Record<string, unknown> = {
   get_cache_dir: "",
 };
 
-export async function webInvoke<T>(command: string, args: Args = {}): Promise<T> {
+export async function webInvoke<T>(
+  command: string,
+  args: Args = {},
+): Promise<T> {
   const handler = handlers[command];
   if (handler) {
     const db = await loadDb();
