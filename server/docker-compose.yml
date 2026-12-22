@@ -1,13 +1,21 @@
 services:
+  # Generador de tokens PO de YouTube (open source). Solo accesible desde la red interna de compose.
+  bgutil:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    init: true
+    restart: unless-stopped
+
   nivu-audio:
     build: .
+    depends_on:
+      - bgutil
     restart: unless-stopped
     environment:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
       SESSION_DAYS: ${SESSION_DAYS:-90}
-      YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node}
+      YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416}
       CACHE_MAX_MB: ${CACHE_MAX_MB:-6144}
       CACHE_TTL_MIN: ${CACHE_TTL_MIN:-43200}
       YTDLP_COOKIES: /run/cookies.txt   # opcional: ver README (si está vacío no se usa)
