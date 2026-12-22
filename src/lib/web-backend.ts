@@ -130,7 +130,15 @@ function loadDb(): Promise<Db> {
   return dbPromise;
 }
 
+const changeListeners = new Set<() => void>();
+/** Avisa cuando la biblioteca cambia (para la copia de seguridad en la cuenta). */
+export function onLibraryChange(fn: () => void): () => void {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
 function scheduleSave(db: Db) {
+  for (const fn of changeListeners) fn();
   if (saveTimer) clearTimeout(saveTimer);
   const key = owners.get(db) ?? dbKey;
   if (key === dbKey) currentDb = db;
@@ -713,4 +721,94 @@ export async function webInvoke<T>(
     return structuredClone(result) as T;
   }
   return (desktopOnly[command] ?? null) as T;
+}
+
+/* ------------------------------------------------------------------ */
+/* Copia de seguridad / sincronización de la cuenta                    */
+
+export type SyncSnapshot = {
+  tracks: Record<string, unknown>;
+  entities: Record<string, unknown>;
+  items: Record<string, unknown>;
+};
+
+/** La biblioteca del usuario activo, sin datos propios de este dispositivo. */
+export async function exportSyncSnapshot(): Promise<SyncSnapshot> {
+  const db = await loadDb();
+  const tracks: Record<string, unknown> = {};
+  for (const [k, t] of Object.entries(db.tracks)) {
+    tracks[k] = { ...t, localCachePath: null };
+  }
+  return structuredClone({
+    tracks,
+    entities: db.entities,
+    items: db.items,
+  }) as SyncSnapshot;
+}
+
+type Lm = { lastModified: number };
+
+function mergeRecords<T extends Lm>(
+  local: Record<string, T>,
+  remote: Record<string, unknown> | undefined,
+  normalize: (row: T) => T,
+): boolean {
+  let changed = false;
+  for (const [k, r] of Object.entries(remote ?? {})) {
+    const row = r as T;
+    if (!row || typeof row.lastModified !== "number") continue;
+    const cur = local[k];
+    if (!cur || row.lastModified > cur.lastModified) {
+      local[k] = normalize(structuredClone(row));
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+const asSynced = <T extends object>(row: T): T => ({
+  ...row,
+  syncStatus: "synced",
+  needsSync: false,
+  remoteExists: false,
+});
+
+/** Fusiona una biblioteca recibida: gana lo modificado más tarde. Devuelve si cambió algo. */
+export async function mergeSyncSnapshot(
+  snap: Partial<SyncSnapshot>,
+  into?: Db,
+): Promise<boolean> {
+  const db = into ?? (await loadDb());
+  const a = mergeRecords(db.tracks, snap.tracks, asSynced);
+  const b = mergeRecords(db.entities, snap.entities, asSynced);
+  const c = mergeRecords(db.items, snap.items, asSynced);
+  if ((a || b || c) && !into) scheduleSave(db);
+  return a || b || c;
+}
+
+/** Trae a la biblioteca activa lo que hubiera guardado en un perfil local de este dispositivo. */
+export async function importLocalProfile(fromUid: string): Promise<number> {
+  const raw = await get<Db>(dbKeyFor(fromUid), store).catch(() => undefined);
+  const legacy = isLegacyOwner(fromUid)
+    ? await get<Db>(LEGACY_KEY, store).catch(() => undefined)
+    : undefined;
+  const src = raw ?? legacy;
+  if (!src) return 0;
+  const db = await loadDb();
+  await mergeSyncSnapshot(
+    { tracks: src.tracks, entities: src.entities, items: src.items },
+    db,
+  );
+  scheduleSave(db);
+  return Object.keys(src.tracks ?? {}).length;
+}
+
+/** Cuántas canciones tiene guardadas un perfil local (para ofrecer importarlas). */
+export async function localProfileSize(fromUid: string): Promise<number> {
+  const raw = await get<Db>(dbKeyFor(fromUid), store).catch(() => undefined);
+  const legacy = isLegacyOwner(fromUid)
+    ? await get<Db>(LEGACY_KEY, store).catch(() => undefined)
+    : undefined;
+  const src = raw ?? legacy;
+  return src ? Object.keys(src.tracks ?? {}).length : 0;
 }

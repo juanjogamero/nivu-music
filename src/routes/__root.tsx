@@ -3,6 +3,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/layout/app-shell";
 import { LoginForm } from "@/components/LoginForm";
 import { AccessScreen } from "@/components/access-screen";
+import { AuthScreen } from "@/components/auth-screen";
+import { useAccount, useLegacyServer } from "@/lib/account";
+import { useAccountSync } from "@/lib/account-sync";
 import { LoginShell } from "@/components/login-shell";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
@@ -25,7 +28,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootLayout() {
   const { user, loading, continueAsGuest } = useAuth();
   const session = useAccessSession();
-  const locked = ACCESS_REQUIRED && !session;
+  const account = useAccount();
+  // Con servidor de audio privado hace falta una cuenta (la sesión de contraseña única ya no basta).
+  const legacy = useLegacyServer(ACCESS_REQUIRED && !account);
+  const locked = ACCESS_REQUIRED && (!session || (!account && legacy !== true));
+  useAccountSync(ACCESS_REQUIRED ? account : null);
 
   // Comprueba que la sesión sigue valiendo al abrir y al volver a la aplicación.
   useEffect(() => {
@@ -41,7 +48,7 @@ function RootLayout() {
   if (locked) {
     return (
       <>
-        <AccessScreen />
+        {legacy === true ? <AccessScreen /> : <AuthScreen />}
         <Toaster />
       </>
     );
@@ -71,9 +78,9 @@ function RootLayout() {
             <LoginForm />
           ) : (
             <div className="nivu-setup-notice" role="status">
-              Las cuentas en la nube aún no están activadas en esta
-              instalación. Puedes usar NIVU Music sin cuenta: tus favoritos y
-              listas se guardan en este dispositivo.
+              Las cuentas en la nube aún no están activadas en esta instalación.
+              Puedes usar NIVU Music sin cuenta: tus favoritos y listas se
+              guardan en este dispositivo.
             </div>
           )}
           <button

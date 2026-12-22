@@ -42,6 +42,9 @@ type State = {
    *  The queue and track already survive a restart; the position does
    *  not, and this is the switch for it. */
   resumePlayback: boolean;
+  /** Enlaza las canciones sin silencio cuando no hay fundido. */
+  gapless: boolean;
+  setGapless: (v: boolean) => void;
   setCrossfadeSec: (v: number) => void;
   setNormalizeVolume: (v: boolean) => void;
   setEqEnabled: (v: boolean) => void;
@@ -87,6 +90,8 @@ export const usePlaybackSettings = create<State>()(
       backButton: "smart",
       smartBackSeconds: 3,
       resumePlayback: true,
+      gapless: true,
+      setGapless: (gapless) => set({ gapless }),
       setCrossfadeSec: (crossfadeSec) =>
         set({
           crossfadeSec: Math.min(12, Math.max(0, Math.round(crossfadeSec))),

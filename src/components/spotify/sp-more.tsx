@@ -1,9 +1,19 @@
 import { useState } from "react";
-import { Car, Ellipsis, Mic2, Radio, Share2, Wand2 } from "lucide-react";
+import {
+  AudioLines,
+  Car,
+  Ellipsis,
+  Mic2,
+  Radio,
+  Share2,
+  Users,
+  Wand2,
+} from "lucide-react";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { isAutoMix, setAutoMix } from "@/lib/auto-mix";
 import { startRadio } from "@/lib/radio-start";
 import { shareTrack } from "@/lib/share-track";
+import { useParty } from "@/lib/party";
 import { useNpUi } from "@/lib/store/np-ui";
 import { usePlaybackSettings } from "@/lib/store/playback-settings";
 import type { QueueTrack } from "@/lib/store/playback";
@@ -12,6 +22,7 @@ import type { QueueTrack } from "@/lib/store/playback";
 export function SpMore({ track }: { track: QueueTrack }) {
   const [open, setOpen] = useState(false);
   const mix = usePlaybackSettings(isAutoMix);
+  const viz = useNpUi((s) => s.viz);
   const run = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -68,6 +79,20 @@ export function SpMore({ track }: { track: QueueTrack }) {
               onClick={run(() => useNpUi.getState().setMode("car"))}
             >
               <Car /> Modo coche
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={run(() => useParty.getState().setOpen(true))}
+            >
+              <Users /> Escuchar juntos
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => useNpUi.getState().setViz(!viz)}
+            >
+              <AudioLines /> Visualizador {viz ? "· activado" : ""}
             </button>
             <button
               type="button"

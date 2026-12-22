@@ -85,6 +85,10 @@ export async function accessLogin(password: string): Promise<void> {
 
 export const accessLogout = (): void => write(null);
 
+/** Guarda una sesión emitida por el servidor (la de una cuenta). */
+export const setAccessSession = (session: string, expires: number): void =>
+  write({ session, expires });
+
 /**
  * Pregunta al servidor si la sesión sigue valiendo y la borra si no (por
  * caducidad o porque se cambió el secreto). Sin conexión no hace nada.

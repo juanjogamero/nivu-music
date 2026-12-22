@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 export type SettingsTab =
+  | "account"
   | "general"
   | "playback"
   | "appearance"

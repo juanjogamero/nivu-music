@@ -4,6 +4,7 @@ import {
   useServerStatus,
   startServerStatusPolling,
 } from "@/lib/store/server-status";
+import { leaveParty, useParty } from "@/lib/party";
 import {
   startUpdateCheck,
   useUpdateAvailable,
@@ -17,6 +18,8 @@ export function SpBanners() {
   const retryIn = useServerStatus((s) => s.retryIn);
   const checkedAt = useServerStatus((s) => s.checkedAt);
   const update = useUpdateAvailable((s) => s.available);
+  const partyCode = useParty((s) => s.code);
+  const partyMembers = useParty((s) => s.members);
   const [hidden, setHidden] = useState<string | null>(null);
   useEffect(() => startServerStatusPolling(), []);
   useEffect(() => startUpdateCheck(), []);
@@ -34,6 +37,25 @@ export function SpBanners() {
 
   return (
     <div className="sp-banners" role="status">
+      {partyCode && (
+        <div className="sp-banner">
+          <span>
+            Escuchando juntos · {partyCode}
+            {partyMembers.length > 1
+              ? ` · ${partyMembers.length} personas`
+              : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => useParty.getState().setOpen(true)}
+          >
+            Ver
+          </button>
+          <button type="button" onClick={leaveParty}>
+            Salir
+          </button>
+        </div>
+      )}
       {update && (
         <div className="sp-banner is-update">
           <span>Hay una versión nueva de NIVU Music.</span>

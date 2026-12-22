@@ -8,6 +8,8 @@ import {
   useOffline,
 } from "@/lib/offline-store";
 
+import { useAudioQuality } from "@/lib/store/audio-quality";
+
 export type DownloadTrack = { id: string; title: string; artist: string };
 
 /** Id con el que se pide el audio al servidor (puede ser la versión «vídeo» elegida). */
@@ -24,7 +26,7 @@ export async function downloadTrack(t: DownloadTrack): Promise<void> {
   try {
     const base = await getStreamBaseUrl();
     const res = await fetch(
-      `${base}/stream/${encodeURIComponent(id)}?ephemeral=1`,
+      `${base}/stream/${encodeURIComponent(id)}?ephemeral=1&q=${useAudioQuality.getState().download}`,
     );
     if (!res.ok) {
       throw new Error(

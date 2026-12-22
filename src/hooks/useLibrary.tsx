@@ -39,6 +39,13 @@ function useLibraryState() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const libraryRef = useRef(library);
+  // La sincronización de la cuenta avisa cuando trae cambios de otro dispositivo.
+  const [reloadNonce, setReloadNonce] = useState(0);
+  useEffect(() => {
+    const on = () => setReloadNonce((n) => n + 1);
+    window.addEventListener("nivu-library-reload", on);
+    return () => window.removeEventListener("nivu-library-reload", on);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -94,7 +101,7 @@ function useLibraryState() {
     return () => {
       stopped = true;
     };
-  }, [user, authLoading]);
+  }, [user, authLoading, reloadNonce]);
 
   const applyOptimistically = useCallback(
     async <T,>(

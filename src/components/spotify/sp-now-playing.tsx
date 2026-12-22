@@ -23,6 +23,7 @@ import { SpMore } from "@/components/spotify/sp-more";
 import { NpSeek } from "@/components/spotify/np-seek";
 import { LyricsPanel } from "@/components/spotify/sp-lyrics";
 import { useNpUi } from "@/lib/store/np-ui";
+import { NpVisualizer } from "@/components/spotify/np-visualizer";
 import { SpSleep } from "@/components/spotify/sp-sleep";
 import { SpAudio } from "@/components/spotify/sp-audio";
 import { SpDownloadButton } from "@/components/spotify/sp-download";
@@ -241,13 +242,16 @@ export function SpNowPlaying() {
       <main className="np-main">
         {(wide || panel === "art") && (
           <section className="np-cover">
-            <Thumbnail
-              thumbnails={track.thumbnails}
-              alt={track.title}
-              className="np-img"
-              targetSize={720}
-              highRes
-            />
+            <div className="np-cover-box">
+              <Thumbnail
+                thumbnails={track.thumbnails}
+                alt={track.title}
+                className="np-img"
+                targetSize={720}
+                highRes
+              />
+              <NpVisualizer />
+            </div>
           </section>
         )}
         {panel !== "art" && (

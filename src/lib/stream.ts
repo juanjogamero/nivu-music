@@ -1,6 +1,7 @@
 import { getAccessSession } from "@/lib/access";
 import { AUDIO_ORIGIN, invoke, isTauri, STREAM_BASE_URL } from "@/lib/platform";
 import { getOfflineUrl } from "@/lib/offline-store";
+import { streamQuality } from "@/lib/store/audio-quality";
 
 /**
  * The Rust side runs a tiny axum server on a random localhost port that
@@ -54,7 +55,7 @@ export async function streamUrlFor(videoId: string): Promise<string> {
   const local = await getOfflineUrl(videoId);
   if (local) return local;
   const base = await getStreamBaseUrl();
-  return `${base}/stream/${encodeURIComponent(videoId)}?ephemeral=1`;
+  return `${base}/stream/${encodeURIComponent(videoId)}?ephemeral=1&q=${streamQuality()}`;
 }
 
 /** Estado del servidor de audio: `blocked` si YouTube está bloqueando canciones nuevas. */

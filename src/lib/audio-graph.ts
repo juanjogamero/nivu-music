@@ -20,6 +20,9 @@ import { EQ_BANDS } from "@/lib/store/playback-settings";
 /** `setSinkId` is missing from the DOM lib on AudioContext. */
 type SinkCapable = { setSinkId?: (id: string) => Promise<void> };
 
+/** Punto de escucha para el visualizador: se rellena cuando existe el grafo. */
+export const audioTap: { analyser: AnalyserNode | null } = { analyser: null };
+
 const dbToGain = (db: number) => 10 ** (db / 20);
 
 export class AudioGraph {
@@ -29,6 +32,7 @@ export class AudioGraph {
   private readonly mono: GainNode;
   private readonly compressor: DynamicsCompressorNode;
   private readonly tail: GainNode;
+  readonly analyser: AnalyserNode;
   private normalize = false;
   private readonly sources = new WeakSet<HTMLMediaElement>();
 
@@ -78,6 +82,12 @@ export class AudioGraph {
     node.connect(this.mono);
     this.mono.connect(this.tail);
     this.tail.connect(ctx.destination);
+    // Rama paralela solo de lectura para el visualizador.
+    this.analyser = ctx.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.analyser.smoothingTimeConstant = 0.78;
+    this.tail.connect(this.analyser);
+    audioTap.analyser = this.analyser;
   }
 
   /** Route an element through the graph. Idempotent per element. */

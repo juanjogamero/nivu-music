@@ -329,3 +329,63 @@ export function SpQuickGrid() {
     </div>
   );
 }
+
+const ago = (t: number): string => {
+  const m = Math.max(1, Math.round((Date.now() - t) / 60000));
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ayer" : `hace ${d} días`;
+};
+
+/** «Escuchado hace poco»: lo último que has puesto, con cuándo y para retomarlo con un toque. */
+export function SpRecent() {
+  const { user } = useAuth();
+  const nowId = usePlaybackStore((s) => currentTrack(s)?.videoId);
+  const { data: recent = [] } = useQuery({
+    queryKey: ["recent-plays-widget", user?.uid],
+    queryFn: async () => {
+      const { items } = await invoke<{ items: Played[] }>("library_list", {
+        limit: 100000,
+        cursor: null,
+        likedOnly: false,
+      });
+      return items
+        .filter((t) => t.lastPlayedAt)
+        .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))
+        .slice(0, 14);
+    },
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  if (recent.length < 3) return null;
+  return (
+    <section className="sp-recent" aria-label="Escuchado hace poco">
+      <h2>Escuchado hace poco</h2>
+      <div className="sp-recent-row">
+        {recent.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className="sp-recent-card"
+            onClick={() => {
+              const s = usePlaybackStore.getState();
+              if (nowId === t.id) s.toggle();
+              else s.playNow(toItem(t));
+            }}
+          >
+            {t.thumbnailUrl ? (
+              <img src={t.thumbnailUrl} alt="" loading="lazy" />
+            ) : (
+              <img alt="" />
+            )}
+            <b>{t.title}</b>
+            <span>{t.artist}</span>
+            <small>{ago(t.lastPlayedAt ?? Date.now())}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

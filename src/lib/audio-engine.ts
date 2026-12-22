@@ -13,6 +13,7 @@ import { startListenLogger } from "@/lib/store/listen-log";
 import { AudioGraph, canSelectOutputDevice } from "@/lib/audio-graph";
 import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
 import { eqGains, usePlaybackSettings } from "@/lib/store/playback-settings";
+import { useNpUi } from "@/lib/store/np-ui";
 import { useSettingsStore } from "@/lib/store/settings";
 import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 import { pickThumbnail } from "@/components/shared/thumbnail";
@@ -46,6 +47,8 @@ const USE_BROWSER_MEDIA_SESSION = IS_MAC || IS_WEB;
 
 /** Start loading the next track this long before the crossfade begins. */
 const CROSSFADE_PRELOAD_LEAD_SEC = 8;
+/** Solape mínimo (reproducción sin pausas) cuando no hay fundido: elimina el silencio entre canciones. */
+const GAPLESS_OVERLAP_SEC = 0.25;
 /** Fade ramp resolution. */
 const CROSSFADE_TICK_MS = 40;
 
@@ -76,6 +79,7 @@ export function useAudioEngine() {
   const graphRef = useRef<AudioGraph | null>(null);
   const pendingRef = useRef<PendingNext | null>(null);
   const fadeRef = useRef<Fade | null>(null);
+  const gaplessTimerRef = useRef(0);
   // Set when a crossfade moves the store to the next track: the resolve
   // effect then adopts the already-playing element instead of reloading.
   const adoptRef = useRef<{
@@ -231,7 +235,14 @@ export function useAudioEngine() {
      * little ahead, then, once it has buffered, start the ramp.
      */
     const maybeCrossfade = (el: HTMLAudioElement) => {
-      const cf = usePlaybackSettings.getState().crossfadeSec;
+      const cfs = usePlaybackSettings.getState();
+      const cf =
+        cfs.crossfadeSec > 0
+          ? cfs.crossfadeSec
+          : cfs.gapless
+            ? GAPLESS_OVERLAP_SEC
+            : 0;
+      const gapless = cfs.crossfadeSec <= 0;
       if (cf <= 0 || fadeRef.current) return;
       const s = store();
       const nextIndex = s.index + 1;
@@ -286,6 +297,31 @@ export function useAudioEngine() {
         ready.el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
       ) {
         startCrossfade(el, ready, cf);
+      } else if (
+        gapless &&
+        ready?.src &&
+        remaining <= cf + 0.6 &&
+        remaining > cf &&
+        !gaplessTimerRef.current &&
+        ready.el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
+      ) {
+        // timeupdate llega cada ~250 ms: un temporizador clava el instante exacto del enlace.
+        gaplessTimerRef.current = window.setTimeout(
+          () => {
+            gaplessTimerRef.current = 0;
+            const p = pendingRef.current;
+            if (
+              p === ready &&
+              audioRef.current === el &&
+              !fadeRef.current &&
+              !el.paused &&
+              store().index + 1 === p.index
+            ) {
+              startCrossfade(el, p, GAPLESS_OVERLAP_SEC);
+            }
+          },
+          Math.max(0, (remaining - cf) * 1000),
+        );
       }
     };
 
@@ -638,8 +674,13 @@ export function useAudioEngine() {
       })),
     );
   const outputDeviceId = usePlaybackSettings((s) => s.outputDeviceId);
+  const wantsViz = useNpUi((s) => s.viz);
   const wantsGraph =
-    eqEnabled || monoAudio || normalizeVolume || outputDeviceId !== "";
+    eqEnabled ||
+    monoAudio ||
+    normalizeVolume ||
+    outputDeviceId !== "" ||
+    wantsViz;
   useEffect(() => {
     const g = wantsGraph ? ensureGraph() : graphRef.current;
     if (!g) return;

@@ -27,6 +27,12 @@ import {
   type BackButtonMode,
   type EqPreset,
 } from "@/lib/store/playback-settings";
+import {
+  QUALITY_HINT,
+  QUALITY_LABELS,
+  useAudioQuality,
+  type Quality,
+} from "@/lib/store/audio-quality";
 import { canSelectOutputDevice } from "@/lib/audio-graph";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +45,9 @@ import { cn } from "@/lib/utils";
 export function PlaybackTab() {
   return (
     <TabPane>
+      <QualityGroup />
       <Group>
+        <GaplessRow />
         <CrossfadeRow />
         <NormalizeRow />
       </Group>
@@ -53,6 +61,73 @@ export function PlaybackTab() {
         <ResumeRow />
       </Group>
     </TabPane>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Calidad de audio                                                    */
+/* ------------------------------------------------------------------ */
+
+const QUALITY_OPTIONS = (["low", "normal", "high"] as Quality[]).map((q) => ({
+  value: q,
+  label: QUALITY_LABELS[q],
+}));
+
+function QualityGroup() {
+  const { wifi, cellular, download, setWifi, setCellular, setDownload } =
+    useAudioQuality();
+  return (
+    <Group>
+      <SettingRow
+        icon={IconHeadphonesFilled}
+        title="Calidad con wifi"
+        description={QUALITY_HINT[wifi]}
+        control={
+          <SegmentedControl
+            value={wifi}
+            onChange={setWifi}
+            options={QUALITY_OPTIONS}
+          />
+        }
+      />
+      <SettingRow
+        icon={IconHeadphonesFilled}
+        title="Calidad con datos móviles"
+        description={`${QUALITY_HINT[cellular]}. En iPhone el navegador no indica la red: se usa la de wifi.`}
+        control={
+          <SegmentedControl
+            value={cellular}
+            onChange={setCellular}
+            options={QUALITY_OPTIONS}
+          />
+        }
+      />
+      <SettingRow
+        icon={IconHeadphonesFilled}
+        title="Calidad de las descargas"
+        description={`${QUALITY_HINT[download]}. Afecta a las canciones que descargues a partir de ahora.`}
+        control={
+          <SegmentedControl
+            value={download}
+            onChange={setDownload}
+            options={QUALITY_OPTIONS}
+          />
+        }
+      />
+    </Group>
+  );
+}
+
+function GaplessRow() {
+  const on = usePlaybackSettings((s) => s.gapless);
+  const set = usePlaybackSettings((s) => s.setGapless);
+  return (
+    <SettingRow
+      icon={IconTransitionRightFilled}
+      title="Reproducción sin pausas"
+      description="Enlaza las canciones sin silencio entre ellas (se desactiva con fundido)."
+      control={<Switch checked={on} onCheckedChange={set} />}
+    />
   );
 }
 
@@ -458,7 +533,9 @@ function OutputDeviceRow() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[232px]">
             <DropdownMenuItem onSelect={() => setDeviceId("")}>
-              <span className="flex-1 truncate">Predeterminado del sistema</span>
+              <span className="flex-1 truncate">
+                Predeterminado del sistema
+              </span>
               {deviceId === "" ? (
                 <IconCheck className="size-4 text-acc1!" stroke={2.4} />
               ) : null}

@@ -22,6 +22,8 @@
  *   YTDLP_BIN        por defecto "yt-dlp"
  *   YTDLP_COOKIES    ruta opcional a un cookies.txt (ver README si YouTube pide verificación)
  *   YTDLP_EXTRA_ARGS argumentos extra para yt-dlp (p. ej. "--js-runtimes node")
+ *   DATA_DIR         dónde se guardan cuentas y copias de seguridad, por defecto ./data
+ *   GOOGLE_CLIENT_ID ID de cliente de Google (opcional): activa «Entrar con Google»
  *   MAX_DOWNLOADS    descargas simultáneas, por defecto 4
  *   RATE_PER_MIN     peticiones por minuto y por IP, por defecto 120
  */
@@ -31,6 +33,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createAccounts } from "./accounts.mjs";
 
 const env = process.env;
 const TOKEN = env.TOKEN || "";
@@ -49,6 +52,8 @@ const EXTRA = (env.YTDLP_EXTRA_ARGS || "").split(/\s+/).filter(Boolean);
 const FAST = (env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_simply").split(/\s+/).filter(Boolean);
 const ACCESS_PASSWORD = env.ACCESS_PASSWORD || "";
 const SESSION_DAYS = Number(env.SESSION_DAYS || 90);
+const DATA_DIR = path.resolve(env.DATA_DIR || "./data");
+const GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID || "";
 const MAX_DOWNLOADS = Number(env.MAX_DOWNLOADS || 4);
 const RATE = Number(env.RATE_PER_MIN || 120);
 const ORIGINS = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -68,7 +73,16 @@ for (const name of await fsp.readdir(CACHE_DIR)) {
   }
 }
 
-const filePath = (id) => path.join(CACHE_DIR, `${id}.webm`);
+// Calidades: «high» es la caché de siempre (Opus, lo mejor que da YouTube sin Premium);
+// «normal» y «low» son versiones más ligeras que se guardan aparte (clave "<id>~<q>").
+const QUALITIES = {
+  high: "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
+  normal: "bestaudio[ext=webm][abr<=96][protocol^=http]/bestaudio[ext=webm][abr<=96]/worstaudio[ext=webm]/bestaudio[ext=webm]/bestaudio",
+  low: "worstaudio[ext=webm][protocol^=http]/worstaudio[ext=webm]/bestaudio[ext=webm][abr<=60]/worstaudio",
+};
+const cacheKey = (id, q) => (q === "low" || q === "normal" ? `${id}~${q}` : id);
+const keyQuality = (key) => key.split("~")[1] || "high";
+const filePath = (key) => path.join(CACHE_DIR, `${key}.webm`);
 
 function acquireSlot() {
   if (active < MAX_DOWNLOADS) {
@@ -169,7 +183,7 @@ function download(id, low = false) {
     const final = filePath(id);
     try {
       const baseArgs = [
-        "-f", "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
+        "-f", QUALITIES[keyQuality(id)] || QUALITIES.high,
         "--no-playlist", "--no-warnings", "--no-part", "-q",
         "--retries", "5", "--extractor-retries", "3", "--socket-timeout", "15",
         "--print", "before_dl:NIVU_META %(filesize)s %(ext)s", "--no-simulate",
@@ -193,7 +207,7 @@ function download(id, low = false) {
       }
       const runOnce = (fastArgs) =>
         new Promise((resolve) => {
-          const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id}`];
+          const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id.split("~")[0]}`];
           // Las precargas van con la prioridad más baja (nice 19): si el usuario pide una
           // canción mientras hay precargas, su extracción se queda con casi toda la CPU.
           const stdio = ["ignore", "pipe", "pipe"];
@@ -303,8 +317,8 @@ function corsHeaders(req) {
   const origin = req.headers.origin || "";
   const allowed = ORIGINS.length === 0 ? "*" : ORIGINS.includes(origin) ? origin : "";
   const h = {
-    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Range, Content-Type",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Range, Content-Type, If-Match",
     "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -352,7 +366,7 @@ function validSession(seg) {
   return safeEqual(m[2], signSession(exp));
 }
 /** Un segmento de ruta es válido si es el TOKEN maestro o una sesión vigente. */
-const authorized = (seg) => safeEqual(seg, TOKEN) || validSession(seg);
+const authorized = (seg) => safeEqual(seg, TOKEN) || validSession(seg) || !!accounts.userOf(seg);
 
 /** IP real: nginx la fija en X-Real-IP (X-Forwarded-For lo puede falsear el cliente). */
 const clientIp = (req) => (req.headers["x-real-ip"] || req.socket.remoteAddress || "").toString().trim();
@@ -530,6 +544,16 @@ function serveFile(req, res, file, mime, headers) {
   stream.pipe(res);
 }
 
+const accounts = await createAccounts({
+  token: TOKEN,
+  dataDir: DATA_DIR,
+  accessPassword: ACCESS_PASSWORD,
+  googleClientId: GOOGLE_CLIENT_ID,
+  sessionDays: SESSION_DAYS,
+  safeEqual,
+  sha256,
+});
+
 const server = http.createServer(async (req, res) => {
   const cors = corsHeaders(req);
   const text = (code, body) => {
@@ -562,6 +586,26 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify(makeSession()));
     }
 
+    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/me/")) {
+      const handled = await accounts.handle({
+        req,
+        res,
+        url,
+        ip,
+        json: (code, obj) => {
+          res.writeHead(code, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
+          res.end(JSON.stringify(obj));
+        },
+        text,
+        readJson,
+        loginBlocked,
+        loginFailed,
+        originBlocked,
+      });
+      if (handled) return;
+      return text(404, "no encontrado");
+    }
+
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "método no permitido");
     if (url.pathname === "/health") return text(200, "ok");
 
@@ -585,29 +629,32 @@ const server = http.createServer(async (req, res) => {
     }
     if (!id) return text(404, "no encontrado");
     if (!ID_RE.test(id)) return text(400, "videoId no válido");
+    // Calidad pedida (?q=low|normal|high): cada una tiene su propia copia en la caché.
+    const q = url.searchParams.get("q");
+    const key = cacheKey(id, q === "low" || q === "normal" ? q : "high");
 
-    const file = filePath(id);
+    const file = filePath(key);
     if (kind === "prefetch") {
       if (fs.existsSync(file)) return text(200, "ok");
       // La precarga va de una en una y solo con el servidor libre: varias extracciones
       // a la vez se pelean por la CPU y retrasan la canción que se está pidiendo de verdad.
-      if (!inflight.has(id)) {
-        const qi = prefetchQueue.indexOf(id);
+      if (!inflight.has(key)) {
+        const qi = prefetchQueue.indexOf(key);
         if (qi >= 0) prefetchQueue.splice(qi, 1); // se recoloca (p. ej. como urgente)
-        if (url.searchParams.get("p") === "1") prefetchQueue.unshift(id);
-        else if (prefetchQueue.length < 80) prefetchQueue.push(id);
+        if (url.searchParams.get("p") === "1") prefetchQueue.unshift(key);
+        else if (prefetchQueue.length < 80) prefetchQueue.push(key);
         if (prefetchQueue.length > 80) prefetchQueue.length = 80;
         pumpPrefetch();
       }
       return text(202, "en cola");
     }
     if (!fs.existsSync(file)) {
-      const qi = prefetchQueue.indexOf(id);
+      const qi = prefetchQueue.indexOf(key);
       if (qi >= 0) prefetchQueue.splice(qi, 1);
-      if (Date.now() < userBlockedUntil && !inflight.has(id)) return text(503, "bloqueo temporal de YouTube");
-      prefetching.delete(id); // si ya se estaba precargando, ahora es una petición real
-      const job = download(id);
-      const entry = live.get(id);
+      if (Date.now() < userBlockedUntil && !inflight.has(key)) return text(503, "bloqueo temporal de YouTube");
+      prefetching.delete(key); // si ya se estaba precargando, ahora es una petición real
+      const job = download(key);
+      const entry = live.get(key);
       if (entry) {
         await waitMetaOrDone(entry);
         if (entry.size && !entry.done) return void (await serveLive(req, res, entry, cors));

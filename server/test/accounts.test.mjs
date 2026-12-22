@@ -1,0 +1,190 @@
+// Pruebas de cuentas, sincronización, «escuchar juntos» y calidades: `node --test server/test`
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const TOKEN = "0123456789abcdef0123456789abcdef";
+const CODE = "codigo-de-invitacion-1";
+const PORT = 19500 + Math.floor(Math.random() * 400);
+const BASE = `http://127.0.0.1:${PORT}`;
+let proc;
+let dir;
+let n = 0;
+
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "nivu-acc-"));
+  const fake = path.join(dir, "fake-ytdlp");
+  // El «yt-dlp» falso escribe en el audio el formato que se le pidió (-f), para comprobar la calidad.
+  fs.writeFileSync(
+    fake,
+    `#!/bin/bash\nout=""; prev=""; fmt=""\nfor a in "$@"; do [ "$prev" = "-o" ] && out="$a"; [ "$prev" = "-f" ] && fmt="$a"; prev="$a"; done\nprintf 'AUDIO:%s' "$fmt" > "\${out/\\%(ext)s/webm}"\n`,
+    { mode: 0o755 },
+  );
+  proc = spawn(
+    process.execPath,
+    [path.join(import.meta.dirname, "..", "stream-server.mjs")],
+    {
+      env: {
+        ...process.env,
+        TOKEN,
+        ACCESS_PASSWORD: CODE,
+        GOOGLE_CLIENT_ID: "cliente-de-prueba.apps.googleusercontent.com",
+        PORT: String(PORT),
+        DATA_DIR: path.join(dir, "data"),
+        CACHE_DIR: path.join(dir, "cache"),
+        YTDLP_BIN: fake,
+        YTDLP_FAST_ARGS: "",
+      },
+      stdio: "ignore",
+    },
+  );
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(`${BASE}/health`)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("el servidor no arrancó");
+});
+after(() => {
+  proc?.kill();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const post = (p, body, ip = `10.0.0.${++n}`, method = "POST") =>
+  fetch(`${BASE}${p}`, {
+    method,
+    headers: { "Content-Type": "application/json", "X-Real-IP": ip },
+    body: JSON.stringify(body),
+  });
+const reg = (email, extra = {}) =>
+  post("/auth/register", {
+    name: "Juanjo",
+    email,
+    password: "una-clave-larga",
+    code: CODE,
+    ...extra,
+  });
+
+test("config pública", async () => {
+  const j = await (await fetch(`${BASE}/auth/config`)).json();
+  assert.equal(j.google, "cliente-de-prueba.apps.googleusercontent.com");
+});
+
+test("registro exige código y datos válidos", async () => {
+  assert.equal((await reg("a@b.es", { code: "mal" })).status, 403);
+  assert.equal((await reg("no-es-correo")).status, 400);
+  assert.equal((await reg("b@b.es", { password: "corta" })).status, 400);
+  assert.equal((await reg("c@b.es", { name: "" })).status, 400);
+  const ok = await reg("ok@b.es");
+  assert.equal(ok.status, 200);
+  const j = await ok.json();
+  assert.match(j.session, /^u\.[A-Za-z0-9_-]{16}\.\d+\.[A-Za-z0-9_-]{43}$/);
+  assert.equal(j.user.email, "ok@b.es");
+  assert.equal((await reg("OK@b.es")).status, 409);
+});
+
+test("login correcto e incorrecto; correo sin distinguir mayúsculas", async () => {
+  await reg("login@b.es");
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "login@b.es",
+        password: "mala-clave-xx",
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "nadie@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    401,
+  );
+  const r = await post("/auth/login", {
+    email: "LOGIN@b.es",
+    password: "una-clave-larga",
+  });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).user.name, "Juanjo");
+});
+
+test("la sesión de cuenta sirve para el audio y para /info, y una manipulada no", async () => {
+  const { session } = await (await reg("audio@b.es")).json();
+  assert.equal((await fetch(`${BASE}/${session}/check`)).status, 200);
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 200);
+  const bad = session.slice(0, -3) + "AAA";
+  assert.equal((await fetch(`${BASE}/${bad}/check`)).status, 404);
+  assert.equal((await fetch(`${BASE}/me/${bad}/info`)).status, 404);
+});
+
+test("sincronización: GET vacío, PUT, conflicto 409 y aislamiento entre cuentas", async () => {
+  const a = (await (await reg("sa@b.es")).json()).session;
+  const b = (await (await reg("sb@b.es")).json()).session;
+  const g0 = await (await fetch(`${BASE}/me/${a}/sync`)).json();
+  assert.equal(g0.rev, 0);
+  const put = (s, rev, blob) =>
+    fetch(`${BASE}/me/${s}/sync`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rev, blob }),
+    });
+  const p1 = await put(a, 0, { hola: "mundo" });
+  assert.equal(p1.status, 200);
+  assert.equal((await p1.json()).rev, 1);
+  const stale = await put(a, 0, { otro: 1 });
+  assert.equal(stale.status, 409);
+  assert.deepEqual((await stale.json()).blob, { hola: "mundo" });
+  assert.equal((await (await fetch(`${BASE}/me/${b}/sync`)).json()).rev, 0);
+  assert.equal((await put(a, 1, "texto")).status, 400);
+});
+
+test("escuchar juntos: crear, publicar, leer y sesión inexistente", async () => {
+  const a = (await (await reg("pa@b.es")).json()).session;
+  const b = (await (await reg("pb@b.es", { name: "Raúl" })).json()).session;
+  const { code } = await (
+    await fetch(`${BASE}/me/${a}/party`, { method: "POST" })
+  ).json();
+  assert.match(code, /^[A-Z0-9]{5}$/);
+  const pub = await fetch(`${BASE}/me/${a}/party/${code}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      state: {
+        videoId: "dQw4w9WgXcQ",
+        title: "T",
+        artist: "A",
+        playing: true,
+        position: 12,
+      },
+    }),
+  });
+  assert.equal(pub.status, 200);
+  const seen = await (await fetch(`${BASE}/me/${b}/party/${code}`)).json();
+  assert.equal(seen.state.videoId, "dQw4w9WgXcQ");
+  assert.equal(seen.state.position, 12);
+  assert.equal(seen.members.length, 2);
+  assert.equal((await fetch(`${BASE}/me/${b}/party/ZZZZZ`)).status, 404);
+});
+
+test("calidades: cada una tiene su propia copia y su formato", async () => {
+  const { session } = await (await reg("q@b.es")).json();
+  const get = async (q) =>
+    await (
+      await fetch(`${BASE}/${session}/stream/abcDEF12345${q ? `?q=${q}` : ""}`)
+    ).text();
+  const high = await get("");
+  const low = await get("low");
+  const normal = await get("normal");
+  assert.match(high, /^AUDIO:bestaudio/);
+  assert.match(low, /worstaudio/);
+  assert.match(normal, /abr<=96/);
+  assert.notEqual(low, high);
+  assert.equal(await get("raro"), high); // calidad desconocida = la de siempre
+});

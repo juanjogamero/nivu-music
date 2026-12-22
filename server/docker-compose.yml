@@ -57,6 +57,8 @@ services:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      DATA_DIR: /data
       SESSION_DAYS: ${SESSION_DAYS:-90}
       YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy ${YTDLP_PROXY:-socks5://warp:1080}}
       CACHE_MAX_MB: ${CACHE_MAX_MB:-6144}
@@ -67,6 +69,7 @@ services:
       - "127.0.0.1:8787:8787"   # exponlo con HTTPS mediante Caddy o Nginx
     volumes:
       - ./cookies.txt:/run/cookies.txt:ro   # crea el fichero antes: `touch cookies.txt`
+      - nivu-data:/data                     # cuentas y copias de seguridad (NO borrar este volumen)
       - audio-cache:/cache                  # audio ya resuelto: persiste entre reinicios (canciones instantáneas)
       - ytdlp-cache:/home/node/.cache       # caché de yt-dlp (firmas de YouTube): sobrevive a reinicios
 
@@ -75,3 +78,4 @@ volumes:
   warp-data:
   ytdlp-cache:
   audio-cache:
+  nivu-data:

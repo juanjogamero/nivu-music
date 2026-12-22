@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { ShelfItem } from "@/lib/innertube/types";
 import { invoke, WEB_AUDIO } from "@/lib/platform";
 import { getStreamBaseUrl } from "@/lib/stream";
+import { streamQuality } from "@/lib/store/audio-quality";
 import { usePlaybackStore } from "@/lib/store/playback";
 import { resolveStreamId, useTrackSourceStore } from "@/lib/store/track-source";
 
@@ -13,19 +14,21 @@ const DELAY_MS = 2500;
 const asked = new Set<string>();
 
 async function ask(videoId: string, urgent = true) {
-  if (asked.has(videoId)) return;
-  asked.add(videoId);
+  const q = streamQuality();
+  const mark = `${videoId}|${q}`;
+  if (asked.has(mark)) return;
+  asked.add(mark);
   if (asked.size > 200) asked.delete(asked.values().next().value as string);
   try {
     const base = await getStreamBaseUrl();
     await fetch(
-      `${base}/prefetch/${encodeURIComponent(videoId)}${urgent ? "?p=1" : ""}`,
+      `${base}/prefetch/${encodeURIComponent(videoId)}?q=${q}${urgent ? "&p=1" : ""}`,
       {
         cache: "no-store",
       },
     );
   } catch {
-    asked.delete(videoId); // se reintentará en el próximo cambio
+    asked.delete(mark); // se reintentará en el próximo cambio
   }
 }
 

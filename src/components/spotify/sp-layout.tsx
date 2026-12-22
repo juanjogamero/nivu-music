@@ -4,6 +4,8 @@ import { SpHeader, SpMobileTop } from "@/components/spotify/sp-header";
 import { SpLibrary } from "@/components/spotify/sp-library";
 import { SpPlayer } from "@/components/spotify/sp-player";
 import { SpEqDialog } from "@/components/spotify/sp-eq";
+import { SpPartyDialog } from "@/components/spotify/sp-party";
+import { usePartySync } from "@/lib/party";
 import { SpBanners } from "@/components/spotify/sp-banners";
 import { useLibrary } from "@/hooks/useLibrary";
 import { syncLikedDownloads, useAutoDownload } from "@/lib/auto-download";
@@ -26,6 +28,7 @@ export function SpLayout({
   children: ReactNode;
 }) {
   useMediaSession();
+  usePartySync();
   useEffect(() => startEqPerTrack(), []);
   const { songs } = useLibrary();
   const autoOn = useAutoDownload((s) => s.enabled);
@@ -35,6 +38,7 @@ export function SpLayout({
   return (
     <div className={"sp" + (hasTrack ? " has-track" : "")}>
       <SpBanners />
+      <SpPartyDialog />
       <SpHeader />
       <aside className="sp-side">
         <SpLibrary />

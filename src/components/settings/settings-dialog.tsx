@@ -6,6 +6,7 @@ import {
   IconDatabaseFilled,
   IconPlayerPlayFilled,
   IconPuzzleFilled,
+  IconUserFilled,
   IconX,
 } from "@tabler/icons-react";
 import {
@@ -15,6 +16,7 @@ import {
   frostedDialogOverlay,
   frostedDialogPanel,
 } from "@/components/ui/dialog";
+import { AccountTab } from "@/components/settings/account-tab";
 import { GeneralTab } from "@/components/settings/general-tab";
 import { PlaybackTab } from "@/components/settings/playback-tab";
 import { AppearanceTab } from "@/components/settings/appearance-tab";
@@ -31,6 +33,7 @@ const TABS: {
   label: string;
   icon: ComponentType<{ className?: string }>;
 }[] = [
+  { id: "account", label: "Cuenta", icon: IconUserFilled },
   { id: "general", label: "General", icon: IconAdjustmentsFilled },
   { id: "appearance", label: "Apariencia", icon: IconContrastFilled },
   { id: "playback", label: "Reproducción", icon: IconPlayerPlayFilled },
@@ -57,12 +60,11 @@ export function SettingsDialog() {
       if (open) setVersion("");
       return;
     }
-    void import("@tauri-apps/api/app")
-      .then(({ getVersion }) =>
-        getVersion()
-          .then(setVersion)
-          .catch(() => setVersion("")),
-      );
+    void import("@tauri-apps/api/app").then(({ getVersion }) =>
+      getVersion()
+        .then(setVersion)
+        .catch(() => setVersion("")),
+    );
   }, [open]);
 
   return (
@@ -158,6 +160,7 @@ export function SettingsDialog() {
               toolbar and loops (scroll-down felt like being thrown
               back up). */}
           <div className="app-scroll min-w-0 flex-1 overflow-y-auto px-5 pb-[22px] pt-1 [overflow-anchor:none] [scrollbar-gutter:stable]">
+            {tab === "account" && <AccountTab />}
             {tab === "general" && <GeneralTab />}
             {tab === "playback" && <PlaybackTab />}
             {tab === "appearance" && <AppearanceTab />}

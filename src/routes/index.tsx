@@ -7,7 +7,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchHomeFeedPage } from "@/lib/innertube/home";
-import { SpHomeChips, SpQuickGrid } from "@/components/spotify/sp-home-top";
+import { SpHomeChips, SpQuickGrid, SpRecent } from "@/components/spotify/sp-home-top";
 import { IS_WEB } from "@/lib/platform";
 import { fetchForYouShelf } from "@/lib/recommendations";
 import { useDiscoveryStore } from "@/lib/store/discovery";
@@ -221,6 +221,7 @@ function HomePage() {
             refreshing={isFetching}
           />
           <SpQuickGrid />
+          <SpRecent />
         </>
       ) : slot ? (
         createPortal(header, slot)
