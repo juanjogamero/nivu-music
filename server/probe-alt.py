@@ -16,17 +16,25 @@ def jget(url, timeout=12):
     return json.load(get(url, timeout))
 
 def piped_list():
-    try:
-        return [i["api_url"].rstrip("/") for i in jget("https://piped-instances.kavin.rocks/")][:40]
-    except Exception as e:
-        print("no pude leer la lista de Piped:", e); return []
+    for u in ("https://piped-instances.kavin.rocks/", "https://raw.githubusercontent.com/TeamPiped/documentation/refs/heads/main/content/docs/public-instances/index.md"):
+        try:
+            if u.endswith(".md"):
+                import re
+                t = get(u, 20).read().decode()
+                return list(dict.fromkeys(m.rstrip("/") for m in re.findall(r"https://pipedapi[\w.\-]*/?", t)))[:40]
+            return [i["api_url"].rstrip("/") for i in json.load(get(u, 25))][:40]
+        except Exception as e:
+            print("lista de Piped falló en", u, "->", e)
+    return []
 
 def inv_list():
     try:
-        d = jget("https://api.invidious.io/instances.json?sort_by=health")
-        return [x[1]["uri"].rstrip("/") for x in d if x[1].get("api") and x[1].get("type") == "https"][:30]
+        d = json.load(get("https://api.invidious.io/instances.json?sort_by=health", 25))
+        r = [x[1]["uri"].rstrip("/") for x in d if x[1].get("api") and x[1].get("type") == "https"][:30]
+        print("Invidious: lista con", len(d), "instancias,", len(r), "con API")
+        return r
     except Exception as e:
-        print("no pude leer la lista de Invidious:", e); return []
+        print("lista de Invidious falló ->", e); return []
 
 def check_audio(url):
     r = get(url, 15, "bytes=0-65535")
@@ -59,6 +67,11 @@ def test_inv(base):
     return ("invidious", base, ok, round((time.time() - t0) / len(VIDS), 1))
 
 jobs = [(test_piped, b) for b in piped_list()] + [(test_inv, b) for b in inv_list()]
+print("Salida a internet general:", end=" ")
+try:
+    print(get("https://www.cloudflare.com/cdn-cgi/trace", 10).read().decode().split("ip=")[1].split()[0][:0] + "OK")
+except Exception as e:
+    print("FALLA", e)
 print(f"Probando {len(jobs)} instancias (tarda ~1 min)…")
 res = []
 with cf.ThreadPoolExecutor(10) as ex:
