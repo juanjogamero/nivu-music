@@ -15,7 +15,7 @@ def procs():
             s = open(f"/proc/{p}/stat").read()
             comm = s[s.index("(") + 1:s.rindex(")")]
             f = s[s.rindex(")") + 2:].split()
-            out[int(p)] = (int(f[1]), comm, (int(f[11]) + int(f[12]) + int(f[13]) + int(f[14])) / TICK)
+            out[int(p)] = (int(f[1]), comm, (int(f[11]) + int(f[12])) / TICK)
         except Exception:
             pass
     return out
