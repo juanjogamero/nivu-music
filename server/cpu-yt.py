@@ -3,7 +3,8 @@
 import os, subprocess, sys, time
 ID = sys.argv[1] if len(sys.argv) > 1 else "tQSWfFkfcfw"
 BIN = os.environ.get("YTDLP_BIN", "/opt/ytdlp/yt-dlp")
-cmd = [BIN, "--js-runtimes", "node", "--extractor-args", "youtubepot-bgutilhttp:base_url=http://bgutil:4416",
+JSRT = os.environ.get("JSRT", "node")
+cmd = [BIN, "--js-runtimes", JSRT, "--extractor-args", "youtubepot-bgutilhttp:base_url=http://bgutil:4416",
        "--proxy", "socks5://warp:1080", "--extractor-args", "youtube:player_client=tv_simply",
        "-f", "bestaudio", "-g", "-v", f"https://www.youtube.com/watch?v={ID}"]
 TICK = os.sysconf("SC_CLK_TCK")
@@ -40,6 +41,7 @@ while child.poll() is None:
 real = time.time() - t0
 by = {}
 for comm, cpu in seen.values(): by[comm] = by.get(comm, 0) + cpu
+print(f"motor JS: {JSRT}")
 print(f"real={real:.1f}s  CPU por proceso (las medidas muy cortas pueden perder algo):")
 for k, v in sorted(by.items(), key=lambda x: -x[1]): print(f"  {k:<14} {v:.1f}s")
 model = [l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")][:1]
