@@ -119,7 +119,7 @@ export function SpQuickGrid() {
             <SpTile kind="liked">
               <Heart fill="currentColor" />
             </SpTile>
-            <b>Me gusta</b>
+            <b>Canciones que te gustan</b>
           </SpLink>
           <button type="button" className="sp-fab is-sm" aria-label="Reproducir Me gusta" onClick={() => playMany(likedItems())}>
             <Play fill="currentColor" />

@@ -52,7 +52,7 @@ export function SpLibrary({ variant = "side" }: { variant?: "side" | "page" }) {
     out.push({
       key: "liked",
       kind: "liked",
-      title: "Me gusta",
+      title: "Canciones que te gustan",
       sub: `Playlist • ${plural(songs.length, "canción", "canciones")}`,
       cover: null,
       link: { lib: { view: "liked" } },
@@ -194,7 +194,7 @@ export function SpLibrary({ variant = "side" }: { variant?: "side" | "page" }) {
       {variant === "side" && playlists.length === 0 && (
         <div className="sp-lib-promo">
           <b>Crea tu primera playlist</b>
-          <span>Es muy fácil, te ayudamos.</span>
+          <span>Es muy fácil, te ayudaremos.</span>
           <SpLink to="/library" search={{ create: "1" }} className="sp-btn is-white is-sm">
             Crear playlist
           </SpLink>

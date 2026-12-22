@@ -603,7 +603,7 @@ function LikedSongsDetail({
     return (
       <section className="flex flex-col gap-6">
         <EntityHeader
-          title="Me gusta"
+          title="Canciones que te gustan"
           subtitle="Playlist"
           metadata={`${tracks.length} ${tracks.length === 1 ? "canción" : "canciones"}`}
           thumbnails={LIKED_COVER}
