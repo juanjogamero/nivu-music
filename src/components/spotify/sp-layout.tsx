@@ -12,7 +12,13 @@ import { useEntityHeaderStore } from "@/lib/store/entity-header";
  * panel central y reproductor abajo. En móvil: sin cabecera ni lateral, con
  * mini-reproductor flotante y pestañas inferiores (todo con CSS, sin saltos).
  */
-export function SpLayout({ hasTrack, children }: { hasTrack: boolean; children: ReactNode }) {
+export function SpLayout({
+  hasTrack,
+  children,
+}: {
+  hasTrack: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className={"sp" + (hasTrack ? " has-track" : "")}>
       <SpHeader />
@@ -27,14 +33,26 @@ export function SpLayout({ hasTrack, children }: { hasTrack: boolean; children: 
 }
 
 /** Scroller del panel central: barra móvil + cabecera de entidad + contenido de la ruta. */
-export function SpScroller({ mainRef, children }: { mainRef: RefObject<HTMLElement | null>; children: ReactNode }) {
+export function SpScroller({
+  mainRef,
+  children,
+}: {
+  mainRef: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
   const hasHero = useEntityHeaderStore((s) => s.config !== null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
-    <main ref={mainRef} className={"app-scroll sp-main" + (hasHero ? " has-hero" : "")} data-path={path}>
+    <main
+      ref={mainRef}
+      className={"app-scroll sp-main" + (hasHero ? " has-hero" : "")}
+      data-path={path}
+    >
       <SpMobileTop />
       <SpHero />
-      <div className="app-scroll-content sp-page">{children}</div>
+      <div key={path} className="app-scroll-content sp-page">
+        {children}
+      </div>
     </main>
   );
 }

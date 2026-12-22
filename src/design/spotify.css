@@ -2153,11 +2153,118 @@
   background: rgba(255, 255, 255, 0.3);
 }
 
+/* ================= MOVIMIENTO (sutil y minimalista) =================
+   Curvas suaves y duraciones cortas (120-300 ms): nada rebota ni destaca,
+   solo evita los saltos bruscos al navegar, abrir menús o cargar imágenes. */
+.sp {
+  --sp-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes sp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sp-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes sp-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes sp-heart {
+  40% {
+    transform: scale(1.18);
+  }
+}
+/* Cambio de pantalla: la página entra con un fundido corto */
+.sp-page {
+  animation: sp-page-in 0.24s var(--sp-ease) both;
+}
+/* Menús y desplegables */
+.sp-menu {
+  transform-origin: top right;
+  animation: sp-pop 0.16s var(--sp-ease) both;
+}
+.sp-menu.is-left {
+  transform-origin: top left;
+}
+/* Imágenes: aparecen con fundido en vez de «saltar» al cargar */
+.sp-card-img img,
+.sp-cover img,
+.sp-hero-img img,
+.sp-np-img img,
+.sp-tile img,
+.sp-quick-item img {
+  animation: sp-fade 0.3s var(--sp-ease) both;
+}
+/* Pulsación: respuesta mínima al tocar */
+.sp-btn:active,
+.sp-ic:active:not(:disabled),
+.sp-play:active,
+.sp-np-play:active,
+.sp-chip:active,
+.sp-pill:active {
+  transform: scale(0.96);
+}
+.sp-card:active,
+.sp-quick-item:active,
+.sp-lib-row:active {
+  transform: scale(0.995);
+}
+.sp-card,
+.sp-quick-item,
+.sp-lib-row {
+  transition: background-color 0.2s var(--sp-ease), transform 0.12s var(--sp-ease);
+}
+/* Botón de reproducir de las tarjetas: aparece deslizando un poco */
+.sp-fab {
+  transition: transform 0.2s var(--sp-ease), opacity 0.2s var(--sp-ease), background-color 0.15s;
+}
+/* Corazón: pequeño «latido» al marcar Me gusta */
+.sp-heart.is-on svg {
+  animation: sp-heart 0.28s var(--sp-ease);
+}
+/* Colores de iconos, enlaces, pestañas y barra superior con cambio suave */
+.sp-ic,
+.sp-tabs a,
+.sp-tabs a svg,
+.sp-home,
+.sp-browse,
+.sp-search,
+.sp-chip,
+.sp-pill {
+  transition: color 0.18s var(--sp-ease), background-color 0.18s var(--sp-ease), border-color 0.18s var(--sp-ease),
+    transform 0.12s var(--sp-ease), opacity 0.18s var(--sp-ease);
+}
+/* Reproductor: mini-reproductor y barra inferior entran con deslizamiento corto */
+.sp.has-track .sp-player,
+.sp.has-track .sp-mini {
+  animation: sp-fade 0.3s var(--sp-ease) both;
+}
+/* Barra superior fija de las páginas con cabecera */
+.sp-sticky {
+  transition: opacity 0.2s var(--sp-ease);
+}
+/* Barras de progreso y volumen: el relleno avanza sin tirones */
+.sp-range {
+  transition: opacity 0.15s var(--sp-ease);
+}
+/* Panel de reproducción a pantalla completa (móvil) */
+.sp-np {
+  animation-duration: 0.3s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sp *,
   .sp-np,
   .sp-sheet-body {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
