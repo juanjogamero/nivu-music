@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  BarChart3,
   History,
   Home,
   LogOut,
@@ -35,6 +36,7 @@ const TAB_TITLES: Record<string, string> = {
   "/explore": "Explorar",
   "/new-releases": "Novedades",
   "/dj": "Mini DJ",
+  "/stats": "Tu resumen",
   "/charts": "Listas",
   "/moods": "Géneros y estados de ánimo",
 };
@@ -42,6 +44,7 @@ const TAB_TITLES: Record<string, string> = {
 /** Avatar con el menú de cuenta (Ajustes, cambiar de perfil / cerrar sesión). */
 function Account({ align = "right" }: { align?: "left" | "right" }) {
   const { user, logout } = useAuth();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const name = user?.displayName || user?.email || "Invitado";
   const guest = isGuestUid(user?.uid);
@@ -124,6 +127,16 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
                 </div>
               </div>
             )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void router.navigate({ to: "/stats" });
+              }}
+            >
+              <BarChart3 /> Tu resumen
+            </button>
             <button
               type="button"
               role="menuitem"
