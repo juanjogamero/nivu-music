@@ -1,0 +1,30 @@
+# Prueba/uso opcional: saca el tráfico de yt-dlp por Cloudflare WARP (gratis) para
+# esquivar el bloqueo de YouTube a la IP del VPS. Uso:
+#   sudo docker compose -f docker-compose.yml -f docker-compose.warp.yml up -d --build
+# El proxy no se publica en el host: solo lo ve el contenedor nivu-audio (warp:1080).
+services:
+  warp:
+    image: caomingjun/warp
+    restart: unless-stopped
+    device_cgroup_rules:
+      - 'c 10:200 rwm'
+    environment:
+      - WARP_SLEEP=2
+    cap_add:
+      - MKNOD
+      - AUDIT_WRITE
+      - NET_ADMIN
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - warp-data:/var/lib/cloudflare-warp
+
+  nivu-audio:
+    depends_on:
+      - warp
+    environment:
+      YTDLP_EXTRA_ARGS: --js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy socks5://warp:1080
+
+volumes:
+  warp-data:

@@ -5,6 +5,8 @@
 ID="${1:-tQSWfFkfcfw}"
 BIN="${YTDLP_BIN:-/opt/ytdlp/yt-dlp}"
 POT="--extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416"
+PX=""
+[ -n "$PROBE_PROXY" ] && PX="--proxy $PROBE_PROXY"
 CK=""
 if [ -s "${YTDLP_COOKIES:-/run/cookies.txt}" ]; then
   cp "${YTDLP_COOKIES:-/run/cookies.txt}" /tmp/ck.txt && CK="--cookies /tmp/ck.txt"
@@ -12,7 +14,7 @@ fi
 run() {
   name="$1"; shift
   t0=$(date +%s)
-  out=$(timeout 60 "$BIN" --js-runtimes node $POT "$@" -f bestaudio -g "https://www.youtube.com/watch?v=$ID" 2>&1)
+  out=$(timeout 60 "$BIN" --js-runtimes node $POT $PX "$@" -f bestaudio -g "https://www.youtube.com/watch?v=$ID" 2>&1)
   rc=$?
   t1=$(date +%s)
   if [ $rc -eq 0 ]; then echo "OK    $((t1-t0))s  $name"
