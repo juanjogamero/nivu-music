@@ -29,7 +29,10 @@ def reader():
     for l in child.stderr:
         log.append((time.time() - t0, l.rstrip()))
 threading.Thread(target=reader, daemon=True).start()
+timed_out = False
 while child.poll() is None:
+    if time.time() - t0 > 60:
+        child.kill(); timed_out = True; break
     pr = procs(); tree = {child.pid}; changed = True
     while changed:
         changed = False
@@ -41,7 +44,7 @@ while child.poll() is None:
 real = time.time() - t0
 by = {}
 for comm, cpu in seen.values(): by[comm] = by.get(comm, 0) + cpu
-print(f"motor JS: {JSRT}")
+print(f"motor JS: {JSRT}" + ("   *** SIN RESPUESTA EN 60 s (se cancela) ***" if timed_out else ""))
 print(f"real={real:.1f}s  CPU por proceso (las medidas muy cortas pueden perder algo):")
 for k, v in sorted(by.items(), key=lambda x: -x[1]): print(f"  {k:<14} {v:.1f}s")
 model = [l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")][:1]
