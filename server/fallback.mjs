@@ -34,6 +34,27 @@ export function instances(env) {
   return list.length ? list : DEFAULTS;
 }
 
+let listCache = { t: 0, v: [] };
+
+/** Lista viva de instancias (la publica el propio proyecto Piped); se cachea 1 h. */
+async function liveInstances() {
+  if (Date.now() - listCache.t < 3600_000) return listCache.v;
+  listCache = { t: Date.now(), v: listCache.v };
+  try {
+    const arr = await getJson("https://piped-instances.kavin.rocks/", 8000);
+    const v = (Array.isArray(arr) ? arr : [])
+      .filter((i) => i && typeof i.api_url === "string")
+      .sort((a, b) => (b.uptime_30d || 0) - (a.uptime_30d || 0))
+      .map((i) => i.api_url.replace(/\/+$/, ""))
+      .filter((u) => /^https:\/\/[\w.-]+(:\d+)?$/.test(u))
+      .slice(0, 8);
+    listCache = { t: Date.now(), v };
+  } catch {
+    /* sin lista viva: se usan las fijas */
+  }
+  return listCache.v;
+}
+
 export const enabled = (env) => env.FALLBACK_PIPED !== "0";
 
 function pick(streams, quality) {
@@ -66,8 +87,15 @@ async function getJson(url, ms) {
 /** Descarga el audio de `videoId` a `dir/audio.<ext>`. Devuelve true si lo consigue. */
 export async function fetchAudio({ videoId, quality, dir, env, log }) {
   if (!/^[\w-]{11}$/.test(videoId)) return false;
-  let lastErr = "sin instancias";
-  for (const base of instances(env)) {
+  const errs = [];
+  const custom = String(env.PIPED_INSTANCES || "").trim();
+  const list = custom
+    ? instances(env)
+    : [...new Set([...(await liveInstances()), ...instances(env)])].slice(
+        0,
+        10,
+      );
+  for (const base of list) {
     try {
       const info = await getJson(`${base}/streams/${videoId}`, 12_000);
       if (info.error) throw new Error(String(info.message || info.error));
@@ -89,14 +117,17 @@ export async function fetchAudio({ videoId, quality, dir, env, log }) {
       log?.(`alternativa gratuita OK vía ${new URL(base).host} (${size} B)`);
       return true;
     } catch (e) {
-      lastErr = `${new URL(base).host}: ${e.message}`;
+      errs.push(
+        `${new URL(base).host}: ${e.cause?.code || e.cause?.message || e.message}`,
+      );
       await fsp.rm(path.join(dir, "audio.m4a"), { force: true });
       await fsp.rm(path.join(dir, "audio.webm"), { force: true });
     }
   }
   fallbackStats.fail++;
   fallbackStats.lastFail = Date.now();
-  fallbackStats.lastError = lastErr.slice(0, 200);
-  log?.(`alternativa gratuita sin éxito (${lastErr})`);
+  const lastErr = errs.join(" | ") || "sin instancias";
+  fallbackStats.lastError = lastErr.slice(0, 600);
+  log?.(`alternativa gratuita sin éxito (${lastErr.slice(0, 600)})`);
   return false;
 }
