@@ -55,6 +55,8 @@ export function AuthScreen() {
   const [pendingGoogle, setPendingGoogle] = useState<string | null>(null);
   /** El servidor pide código de acceso para registrarse (solo si el administrador lo activa). */
   const [needsCode, setNeedsCode] = useState(false);
+  /** El administrador puede cerrar el registro: entonces solo se puede entrar. */
+  const [canRegister, setCanRegister] = useState(true);
   const googleBtn = useRef<HTMLDivElement>(null);
   const googleWrap = useRef<HTMLDivElement>(null);
 
@@ -62,6 +64,7 @@ export function AuthScreen() {
     void fetchAuthConfig().then((c) => {
       setGoogleId(c.google);
       setNeedsCode(!!c.code);
+      setCanRegister(c.register !== false);
     });
   }, []);
 
@@ -284,17 +287,26 @@ export function AuthScreen() {
             </div>
           </>
         )}
-        <button
-          type="button"
-          className="nivu-guest-button"
-          onClick={() => {
-            setPendingGoogle(null);
-            setError(null);
-            setMode(register ? "login" : "register");
-          }}
-        >
-          {register ? "Ya tengo cuenta: entrar" : "No tengo cuenta: crear una"}
-        </button>
+        {(canRegister || register) && (
+          <button
+            type="button"
+            className="nivu-guest-button"
+            onClick={() => {
+              setPendingGoogle(null);
+              setError(null);
+              setMode(register ? "login" : "register");
+            }}
+          >
+            {register
+              ? "Ya tengo cuenta: entrar"
+              : "No tengo cuenta: crear una"}
+          </button>
+        )}
+        {!canRegister && !register && (
+          <p className="text-center text-xs text-t7">
+            El registro está cerrado. Pide acceso a quien administra NIVU Music.
+          </p>
+        )}
       </form>
     </LoginShell>
   );

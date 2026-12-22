@@ -193,3 +193,180 @@ test("freno al alta masiva: 5 registros por hora y por IP", async () => {
     assert.equal((await reg(`masa${i}@b.es`, {}, ip)).status, 200);
   assert.equal((await reg("masa5@b.es", {}, ip)).status, 429);
 });
+
+// ---------- administración ----------
+const adm = (p, { method = "GET", body, session } = {}) =>
+  fetch(`${BASE}${p}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Real-IP": `10.9.0.${++n}`,
+      ...(session ? { Authorization: `Bearer ${session}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+const adminLogin = async () =>
+  (
+    await (
+      await adm("/admin/login", { method: "POST", body: { password: CODE } })
+    ).json()
+  ).session;
+
+test("admin: sin sesión o con contraseña mala no se entra", async () => {
+  assert.equal((await adm("/admin/users")).status, 401);
+  assert.equal(
+    (await adm("/admin/users", { session: "a.9999999999.x" })).status,
+    401,
+  );
+  const bad = await adm("/admin/login", {
+    method: "POST",
+    body: { password: "mala" },
+  });
+  assert.equal(bad.status, 401);
+  // la sesión de una cuenta normal tampoco vale
+  const { session } = await (await reg("noadmin@b.es")).json();
+  assert.equal((await adm("/admin/users", { session })).status, 401);
+});
+
+test("admin: lista personas con método, fechas y estadísticas", async () => {
+  await reg("lista@b.es", { name: "Lista" });
+  const s = await adminLogin();
+  const r = await adm("/admin/users", { session: s });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  const u = j.users.find((x) => x.email === "lista@b.es");
+  assert.equal(u.name, "Lista");
+  assert.equal(u.method, "password");
+  assert.equal(u.blocked, false);
+  assert.ok(u.created > 0 && u.last > 0);
+  assert.equal(j.stats.total, j.users.length);
+  assert.equal(j.registration, true);
+  assert.equal(j.max, 50);
+  assert.equal(JSON.stringify(j).includes("scrypt"), false);
+  assert.equal("pass" in u, false);
+});
+
+test("admin: bloquear corta el acceso al instante y desbloquear lo devuelve", async () => {
+  const { session, user } = await (await reg("bloq@b.es")).json();
+  const s = await adminLogin();
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 200);
+  const id = (
+    await (await adm("/admin/users", { session: s })).json()
+  ).users.find((x) => x.email === "bloq@b.es").id;
+  assert.equal(id, user.uid);
+  assert.equal(
+    (
+      await adm(`/admin/users/${id}/block`, {
+        method: "POST",
+        body: { blocked: true },
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 404);
+  assert.equal((await fetch(`${BASE}/${session}/check`)).status, 404);
+  const login = await post("/auth/login", {
+    email: "bloq@b.es",
+    password: "una-clave-larga",
+  });
+  assert.equal(login.status, 403);
+  assert.match(await login.text(), /suspendida/);
+  assert.equal((await reg("bloq@b.es")).status, 409); // tampoco puede volver a registrarse
+  await adm(`/admin/users/${id}/block`, {
+    method: "POST",
+    body: { blocked: false },
+    session: s,
+  });
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 200);
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "bloq@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    200,
+  );
+});
+
+test("admin: expulsar borra la cuenta y su copia de datos", async () => {
+  const { session, user } = await (await reg("fuera@b.es")).json();
+  await fetch(`${BASE}/me/${session}/sync`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rev: 0, blob: { x: 1 } }),
+  });
+  const s = await adminLogin();
+  const blob = path.join(dir, "data", "blobs", `${user.uid}.json`);
+  assert.ok(fs.existsSync(blob));
+  assert.equal(
+    (await adm(`/admin/users/${user.uid}`, { method: "DELETE", session: s }))
+      .status,
+    200,
+  );
+  assert.equal(fs.existsSync(blob), false);
+  assert.equal((await fetch(`${BASE}/me/${session}/info`)).status, 404);
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "fuera@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (await adm(`/admin/users/${user.uid}`, { method: "DELETE", session: s }))
+      .status,
+    404,
+  );
+  assert.equal((await reg("fuera@b.es")).status, 200); // el correo queda libre
+});
+
+test("admin: cerrar el registro lo impide (también con Google) y se puede reabrir", async () => {
+  const s = await adminLogin();
+  assert.equal(
+    (
+      await adm("/admin/settings", {
+        method: "POST",
+        body: { registration: false },
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await (await fetch(`${BASE}/auth/config`)).json()).register,
+    false,
+  );
+  const r = await reg("cerrado@b.es");
+  assert.equal(r.status, 403);
+  assert.match(await r.text(), /cerrado/);
+  // quien ya tiene cuenta sigue entrando
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "lista@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await adm("/admin/settings", {
+        method: "POST",
+        body: { registration: "si" },
+        session: s,
+      })
+    ).status,
+    400,
+  );
+  await adm("/admin/settings", {
+    method: "POST",
+    body: { registration: true },
+    session: s,
+  });
+  assert.equal((await reg("abierto@b.es")).status, 200);
+});

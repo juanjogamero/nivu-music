@@ -1,4 +1,8 @@
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
+import {
+  createRootRouteWithContext,
+  Outlet,
+  useRouterState,
+} from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/layout/app-shell";
 import { LoginForm } from "@/components/LoginForm";
@@ -26,6 +30,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootLayout() {
+  const isAdmin = useRouterState({
+    select: (r) => r.location.pathname.replace(/\/+$/, "") === "/admin",
+  });
   const { user, loading, continueAsGuest } = useAuth();
   const session = useAccessSession();
   const account = useAccount();
@@ -44,6 +51,16 @@ function RootLayout() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
+
+  // El panel de administración va aparte: tiene su propia contraseña y no usa la cuenta de música.
+  if (isAdmin) {
+    return (
+      <>
+        <Outlet />
+        <Toaster />
+      </>
+    );
+  }
 
   if (locked) {
     return (

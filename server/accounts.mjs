@@ -17,6 +17,13 @@
  *   GET  /me/<sesión>/party/<código>  -> { rev, state, members, now }
  *   POST /me/<sesión>/party/<código>  { state }              (publica lo que suena)
  *
+ * Administración (solo la persona que gestiona el servidor; cabecera Authorization: Bearer <sesión admin>):
+ *   POST   /admin/login                { password }       -> { session, expires }
+ *   GET    /admin/users                -> { users, stats, registration, requireCode, max }
+ *   POST   /admin/users/<id>/block     { blocked }        (suspende o reactiva una cuenta)
+ *   DELETE /admin/users/<id>           (borra la cuenta y su copia de datos)
+ *   POST   /admin/settings             { registration }   (abre o cierra el registro)
+ *
  * El registro es abierto (con freno por IP y límite de cuentas, MAX_ACCOUNTS). Si quieres
  * cerrarlo, pon REQUIRE_CODE=1: entonces hace falta el «código de acceso» (ACCESS_PASSWORD).
  */
@@ -49,6 +56,7 @@ export async function createAccounts({
   token,
   dataDir,
   accessPassword,
+  adminPassword,
   requireCode,
   googleClientId,
   sessionDays,
@@ -57,14 +65,16 @@ export async function createAccounts({
 }) {
   await fsp.mkdir(path.join(dataDir, "blobs"), { recursive: true });
   const usersFile = path.join(dataDir, "users.json");
-  /** @type {{users: Record<string, any>}} */
-  let db = { users: {} };
+  /** @type {{users: Record<string, any>, settings: Record<string, any>}} */
+  let db = { users: {}, settings: {} };
   try {
     db = JSON.parse(await fsp.readFile(usersFile, "utf8"));
-    if (!db.users) db = { users: {} };
+    if (!db.users) db = { users: {}, settings: {} };
   } catch {
     /* primera vez */
   }
+  if (!db.settings || typeof db.settings !== "object") db.settings = {};
+  const registrationOpen = () => db.settings.registrationOpen !== false;
   const byEmail = new Map(Object.values(db.users).map((u) => [u.email, u]));
 
   // Guardado atómico y en serie.
@@ -95,8 +105,32 @@ export async function createAccounts({
     if (!m) return null;
     if (Number(m[2]) * 1000 < Date.now()) return null;
     if (!safeEqual(m[3], sign(m[1], Number(m[2])))) return null;
-    return db.users[m[1]] ? m[1] : null;
+    const u = db.users[m[1]];
+    if (!u || u.blocked) return null;
+    // Última actividad (se guarda como mucho cada 5 minutos por cuenta).
+    if (Date.now() - (u.last || 0) > 300_000) {
+      u.last = Date.now();
+      void saveUsers();
+    }
+    return m[1];
   }
+
+  // Sesión de administración (firmada con el token del servidor, 8 horas).
+  const adminSign = (exp) =>
+    createHmac("sha256", token).update(`nivu-admin|${exp}`).digest("base64url");
+  const adminSession = () => {
+    const expires = Math.floor(Date.now() / 1000) + 8 * 3600;
+    return { session: `a.${expires}.${adminSign(expires)}`, expires };
+  };
+  const adminOk = (req) => {
+    const h = String(req.headers.authorization || "");
+    const m = /^Bearer a\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(h);
+    return (
+      !!m &&
+      Number(m[1]) * 1000 > Date.now() &&
+      safeEqual(m[2], adminSign(Number(m[1])))
+    );
+  };
 
   const newUid = () => randomBytes(12).toString("base64url").slice(0, 16);
   const publicUser = (u) => ({ uid: u.id, name: u.name, email: u.email });
@@ -172,7 +206,7 @@ export async function createAccounts({
     if (req.method === "GET" && p === "/auth/config") {
       json(200, {
         google: googleClientId || "",
-        register: true,
+        register: registrationOpen(),
         code: needCode,
       });
       return true;
@@ -198,6 +232,8 @@ export async function createAccounts({
         const email = str(body.email, 254).toLowerCase();
         const pw =
           typeof body.password === "string" ? body.password.slice(0, 200) : "";
+        if (!registrationOpen())
+          return (text(403, "el registro está cerrado"), true);
         if (!codeOk(body.code))
           return (await fail(403, "código de acceso incorrecto"), true);
         if (regLimited(ip))
@@ -222,6 +258,7 @@ export async function createAccounts({
           email,
           pass: await hashPassword(pw),
           created: Date.now(),
+          last: Date.now(),
         };
         db.users[u.id] = u;
         byEmail.set(email, u);
@@ -241,6 +278,9 @@ export async function createAccounts({
           : (await scrypt(pw, Buffer.alloc(16)), false);
         if (!u || !ok)
           return (await fail(401, "correo o contraseña incorrectos"), true);
+        if (u.blocked) return (text(403, "esta cuenta está suspendida"), true);
+        u.last = Date.now();
+        void saveUsers();
         json(200, { ...makeSession(u.id), user: publicUser(u) });
         return true;
       }
@@ -277,6 +317,8 @@ export async function createAccounts({
       const email = String(info.email).toLowerCase();
       let u = byEmail.get(email);
       if (!u) {
+        if (!registrationOpen())
+          return (text(403, "el registro está cerrado"), true);
         if (!codeOk(body.code))
           return (text(403, "necesita código de acceso"), true);
         if (Object.keys(db.users).length >= MAX_USERS)
@@ -287,14 +329,115 @@ export async function createAccounts({
           email,
           pass: "",
           created: Date.now(),
+          last: Date.now(),
           google: true,
         };
         db.users[u.id] = u;
         byEmail.set(email, u);
         await saveUsers();
       }
+      if (u.blocked) return (text(403, "esta cuenta está suspendida"), true);
+      u.last = Date.now();
+      void saveUsers();
       json(200, { ...makeSession(u.id), user: publicUser(u) });
       return true;
+    }
+
+    // ---------- administración ----------
+    if (p.startsWith("/admin/")) {
+      if (originBlocked) return (text(403, "origen no permitido"), true);
+      if (!adminPassword) return (text(404, "no encontrado"), true);
+      if (req.method === "POST" && p === "/admin/login") {
+        if (loginBlocked(ip))
+          return (text(429, "demasiados intentos, espera unos minutos"), true);
+        const b = (await readJson(req, 2048)) || {};
+        const pw =
+          typeof b.password === "string" ? b.password.slice(0, 200) : "";
+        if (!pw || !safeEqual(sha256(pw), sha256(adminPassword))) {
+          loginFailed(ip);
+          await new Promise((r) => setTimeout(r, 400));
+          return (text(401, "contraseña incorrecta"), true);
+        }
+        json(200, adminSession());
+        return true;
+      }
+      if (!adminOk(req))
+        return (text(401, "sesión de administración no válida"), true);
+
+      if (req.method === "GET" && p === "/admin/users") {
+        const now = Date.now();
+        const users = await Promise.all(
+          Object.values(db.users).map(async (u) => {
+            let bytes = 0;
+            try {
+              bytes = (
+                await fsp.stat(path.join(dataDir, "blobs", `${u.id}.json`))
+              ).size;
+            } catch {
+              /* sin copia todavía */
+            }
+            return {
+              id: u.id,
+              name: u.name,
+              email: u.email,
+              method: u.google ? "google" : "password",
+              created: u.created || 0,
+              last: u.last || 0,
+              blocked: !!u.blocked,
+              bytes,
+            };
+          }),
+        );
+        users.sort((a, b) => b.created - a.created);
+        json(200, {
+          users,
+          stats: {
+            total: users.length,
+            google: users.filter((u) => u.method === "google").length,
+            password: users.filter((u) => u.method === "password").length,
+            blocked: users.filter((u) => u.blocked).length,
+            active7d: users.filter((u) => now - u.last < 7 * 86400_000).length,
+          },
+          registration: registrationOpen(),
+          requireCode: needCode,
+          max: MAX_USERS,
+        });
+        return true;
+      }
+
+      if (req.method === "POST" && p === "/admin/settings") {
+        const b = (await readJson(req, 1024)) || {};
+        if (typeof b.registration !== "boolean")
+          return (text(400, "cuerpo no válido"), true);
+        db.settings.registrationOpen = b.registration;
+        await saveUsers();
+        json(200, { registration: registrationOpen() });
+        return true;
+      }
+
+      const am = /^\/admin\/users\/([A-Za-z0-9_-]{16})(\/block)?$/.exec(p);
+      const target = am ? db.users[am[1]] : null;
+      if (!target) return (text(404, "no encontrado"), true);
+      if (req.method === "POST" && am[2]) {
+        const b = (await readJson(req, 1024)) || {};
+        if (typeof b.blocked !== "boolean")
+          return (text(400, "cuerpo no válido"), true);
+        target.blocked = b.blocked;
+        await saveUsers();
+        json(200, { id: target.id, blocked: target.blocked });
+        return true;
+      }
+      if (req.method === "DELETE" && !am[2]) {
+        delete db.users[target.id];
+        byEmail.delete(target.email);
+        await saveUsers();
+        await fsp.rm(path.join(dataDir, "blobs", `${target.id}.json`), {
+          force: true,
+        });
+        json(200, { deleted: target.id });
+        return true;
+      }
+      return (text(405, "método no permitido"), true);
     }
 
     const m = /^\/me\/([^/]+)\/(info|sync|party)(?:\/([A-Z0-9]{5}))?$/.exec(p);

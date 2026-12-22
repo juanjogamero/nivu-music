@@ -57,6 +57,7 @@ services:
       TOKEN: ${TOKEN:?define TOKEN en .env (mínimo 16 caracteres aleatorios)}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       DATA_DIR: /data
       REQUIRE_CODE: ${REQUIRE_CODE:-}

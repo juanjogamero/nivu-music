@@ -45,3 +45,13 @@ docker run --rm -v server_nivu-data:/data -v "$PWD":/backup alpine tar czf /back
 ## Registro abierto
 
 Cualquiera puede crear cuenta (Google o correo y contraseña) sin código. Frenos: 5 altas por hora y por IP, y un máximo de `MAX_ACCOUNTS` cuentas (50 por defecto). Para cerrar el registro y exigir de nuevo el código de acceso, pon `REQUIRE_CODE=1` en el `.env` del VPS y `docker compose up -d`.
+
+## Panel de administración
+
+Entra en `https://nivu-music.pages.dev/admin` con la contraseña de acceso del servidor (`ACCESS_PASSWORD`; si prefieres otra distinta solo para el panel, pon `ADMIN_PASSWORD` en el `.env`). Desde ahí ves a las personas (nombre, correo, si entran con Google o contraseña, fecha de alta, última vez y tamaño de su copia), y puedes:
+
+- **Suspender / reactivar**: corta el acceso al instante (también al audio) y conserva sus datos; no puede volver a registrarse con ese correo.
+- **Expulsar**: borra la cuenta y su copia de datos (el correo queda libre).
+- **Cerrar o abrir el registro** con un interruptor, sin reiniciar nada.
+
+La sesión del panel dura 8 horas y solo vive en esa pestaña.

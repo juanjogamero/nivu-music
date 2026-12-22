@@ -5,6 +5,7 @@ import "./index.css";
 import "./design/corporate.css";
 import "./design/wave.css";
 import "./design/spotify.css";
+import "./design/admin.css";
 // Applies the Interface font setting to <html> in both windows.
 import "./lib/interface-font";
 

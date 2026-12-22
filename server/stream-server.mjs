@@ -49,14 +49,21 @@ const YTDLP = env.YTDLP_BIN || "yt-dlp";
 const COOKIES = env.YTDLP_COOKIES || "";
 const EXTRA = (env.YTDLP_EXTRA_ARGS || "").split(/\s+/).filter(Boolean);
 // Cliente de YouTube rápido (un solo desafío JS). Vacío = desactivado.
-const FAST = (env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_simply").split(/\s+/).filter(Boolean);
+const FAST = (
+  env.YTDLP_FAST_ARGS ?? "--extractor-args youtube:player_client=tv_simply"
+)
+  .split(/\s+/)
+  .filter(Boolean);
 const ACCESS_PASSWORD = env.ACCESS_PASSWORD || "";
 const SESSION_DAYS = Number(env.SESSION_DAYS || 90);
 const DATA_DIR = path.resolve(env.DATA_DIR || "./data");
 const GOOGLE_CLIENT_ID = env.GOOGLE_CLIENT_ID || "";
 const MAX_DOWNLOADS = Number(env.MAX_DOWNLOADS || 4);
 const RATE = Number(env.RATE_PER_MIN || 120);
-const ORIGINS = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+const ORIGINS = (env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 
 const ID_RE = /^[A-Za-z0-9_-]{1,31}$/;
@@ -77,7 +84,8 @@ for (const name of await fsp.readdir(CACHE_DIR)) {
 // «normal» y «low» son versiones más ligeras que se guardan aparte (clave "<id>~<q>").
 const QUALITIES = {
   high: "bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]/bestaudio",
-  normal: "bestaudio[ext=webm][abr<=96][protocol^=http]/bestaudio[ext=webm][abr<=96]/worstaudio[ext=webm]/bestaudio[ext=webm]/bestaudio",
+  normal:
+    "bestaudio[ext=webm][abr<=96][protocol^=http]/bestaudio[ext=webm][abr<=96]/worstaudio[ext=webm]/bestaudio[ext=webm]/bestaudio",
   low: "worstaudio[ext=webm][protocol^=http]/worstaudio[ext=webm]/bestaudio[ext=webm][abr<=60]/worstaudio",
 };
 const cacheKey = (id, q) => (q === "low" || q === "normal" ? `${id}~${q}` : id);
@@ -128,10 +136,13 @@ function noteBlock() {
   const now = Date.now();
   blockHits.push(now);
   while (blockHits.length && now - blockHits[0] > 120_000) blockHits.shift();
-  if (blockHits.length >= 3) userBlockedUntil = Math.max(userBlockedUntil, now + USER_BLOCK_MS);
+  if (blockHits.length >= 3)
+    userBlockedUntil = Math.max(userBlockedUntil, now + USER_BLOCK_MS);
   if (blockHits.length >= 3 && now >= prefetchPausedUntil) {
     prefetchPausedUntil = now + PREFETCH_PAUSE_MS;
-    console.error(`[stream] YouTube está bloqueando (${blockHits.length} avisos en 2 min): precargas en pausa ${PREFETCH_PAUSE_MS / 60000} min`);
+    console.error(
+      `[stream] YouTube está bloqueando (${blockHits.length} avisos en 2 min): precargas en pausa ${PREFETCH_PAUSE_MS / 60000} min`,
+    );
   }
 }
 function pumpPrefetch() {
@@ -146,7 +157,11 @@ function pumpPrefetch() {
     }
     return;
   }
-  while (prefetchQueue.length && prefetching.size < PREFETCH_CONC && inflight.size === prefetching.size) {
+  while (
+    prefetchQueue.length &&
+    prefetching.size < PREFETCH_CONC &&
+    inflight.size === prefetching.size
+  ) {
     const id = prefetchQueue.shift();
     if (fs.existsSync(filePath(id)) || inflight.has(id)) continue;
     prefetching.add(id);
@@ -167,7 +182,16 @@ function pumpPrefetch() {
 
 function download(id, low = false) {
   if (inflight.has(id)) return inflight.get(id);
-  const entry = { low, start: Date.now(), size: 0, ext: "", file: "", done: false, ok: false, listeners: new Set() };
+  const entry = {
+    low,
+    start: Date.now(),
+    size: 0,
+    ext: "",
+    file: "",
+    done: false,
+    ok: false,
+    listeners: new Set(),
+  };
   const notify = () => {
     for (const fn of entry.listeners) fn();
     entry.listeners.clear();
@@ -183,11 +207,23 @@ function download(id, low = false) {
     const final = filePath(id);
     try {
       const baseArgs = [
-        "-f", QUALITIES[keyQuality(id)] || QUALITIES.high,
-        "--no-playlist", "--no-warnings", "--no-part", "-q",
-        "--retries", "5", "--extractor-retries", "3", "--socket-timeout", "15",
-        "--print", "before_dl:NIVU_META %(filesize)s %(ext)s", "--no-simulate",
-        "-o", path.join(work, "audio.%(ext)s"),
+        "-f",
+        QUALITIES[keyQuality(id)] || QUALITIES.high,
+        "--no-playlist",
+        "--no-warnings",
+        "--no-part",
+        "-q",
+        "--retries",
+        "5",
+        "--extractor-retries",
+        "3",
+        "--socket-timeout",
+        "15",
+        "--print",
+        "before_dl:NIVU_META %(filesize)s %(ext)s",
+        "--no-simulate",
+        "-o",
+        path.join(work, "audio.%(ext)s"),
       ];
       await fsp.rm(work, { recursive: true, force: true });
       await fsp.mkdir(work, { recursive: true });
@@ -202,12 +238,20 @@ function download(id, low = false) {
             cookieArgs = ["--cookies", copy];
           }
         } catch (e) {
-          console.error(`[stream] cookies no utilizables (${e.code || e.message})`);
+          console.error(
+            `[stream] cookies no utilizables (${e.code || e.message})`,
+          );
         }
       }
       const runOnce = (fastArgs) =>
         new Promise((resolve) => {
-          const args = [...baseArgs, ...EXTRA, ...fastArgs, ...cookieArgs, `https://www.youtube.com/watch?v=${id.split("~")[0]}`];
+          const args = [
+            ...baseArgs,
+            ...EXTRA,
+            ...fastArgs,
+            ...cookieArgs,
+            `https://www.youtube.com/watch?v=${id.split("~")[0]}`,
+          ];
           // Las precargas van con la prioridad más baja (nice 19): si el usuario pide una
           // canción mientras hay precargas, su extracción se queda con casi toda la CPU.
           const stdio = ["ignore", "pipe", "pipe"];
@@ -216,7 +260,12 @@ function download(id, low = false) {
             : spawn(YTDLP, args, { stdio });
           child.stderr.on("data", (chunk) => {
             process.stderr.write(chunk);
-            if (/HTTP Error 403|not a bot|Sign in to confirm/i.test(chunk.toString("utf8"))) noteBlock();
+            if (
+              /HTTP Error 403|not a bot|Sign in to confirm/i.test(
+                chunk.toString("utf8"),
+              )
+            )
+              noteBlock();
           });
           let outBuf = "";
           child.stdout.on("data", (chunk) => {
@@ -230,7 +279,9 @@ function download(id, low = false) {
                 entry.size = size;
                 entry.ext = m[2];
                 entry.file = path.join(work, `audio.${m[2]}`);
-                console.log(`[stream] ${id}: extracción ${Date.now() - entry.start} ms, ${size} B`);
+                console.log(
+                  `[stream] ${id}: extracción ${Date.now() - entry.start} ms, ${size} B`,
+                );
                 notify();
               }
             }
@@ -256,17 +307,22 @@ function download(id, low = false) {
         ok = await runOnce(FAST);
         if (!ok && !entry.size) {
           fastBadUntil = Date.now() + FAST_COOLDOWN_MS;
-          console.error(`[stream] ${id}: falló el modo rápido, se reintenta en modo normal (el rápido se salta ${FAST_COOLDOWN_MS / 60000} min)`);
+          console.error(
+            `[stream] ${id}: falló el modo rápido, se reintenta en modo normal (el rápido se salta ${FAST_COOLDOWN_MS / 60000} min)`,
+          );
           await fsp.rm(work, { recursive: true, force: true });
           await fsp.mkdir(work, { recursive: true });
-          if (cookieArgs.length) await fsp.copyFile(COOKIES, cookieArgs[1]).catch(() => {});
+          if (cookieArgs.length)
+            await fsp.copyFile(COOKIES, cookieArgs[1]).catch(() => {});
           ok = await runOnce([]);
         }
       } else {
         ok = await runOnce([]);
       }
       if (!ok) return false;
-      const out = (await fsp.readdir(work)).find((n) => n.startsWith("audio.") && !n.endsWith(".part"));
+      const out = (await fsp.readdir(work)).find(
+        (n) => n.startsWith("audio.") && !n.endsWith(".part"),
+      );
       if (!out) {
         console.error(`[stream] ${id}: yt-dlp terminó sin generar audio`);
         return false;
@@ -277,7 +333,10 @@ function download(id, low = false) {
       prefetchPausedUntil = 0;
       if (entry.size) {
         const got = (await fsp.stat(final)).size;
-        if (got !== entry.size) console.error(`[stream] ${id}: tamaño anunciado ${entry.size} ≠ final ${got}`);
+        if (got !== entry.size)
+          console.error(
+            `[stream] ${id}: tamaño anunciado ${entry.size} ≠ final ${got}`,
+          );
       }
       entry.ok = true;
       console.log(`[stream] ${id}: completa en ${Date.now() - entry.start} ms`);
@@ -315,11 +374,14 @@ async function sniffMime(file) {
 
 function corsHeaders(req) {
   const origin = req.headers.origin || "";
-  const allowed = ORIGINS.length === 0 ? "*" : ORIGINS.includes(origin) ? origin : "";
+  const allowed =
+    ORIGINS.length === 0 ? "*" : ORIGINS.includes(origin) ? origin : "";
   const h = {
-    "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, OPTIONS",
-    "Access-Control-Allow-Headers": "Range, Content-Type, If-Match",
-    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers":
+      "Range, Content-Type, If-Match, Authorization",
+    "Access-Control-Expose-Headers":
+      "Content-Length, Content-Range, Accept-Ranges",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -341,7 +403,8 @@ function rateLimited(ip) {
 }
 setInterval(() => {
   const now = Date.now();
-  for (const [ip, b] of buckets) if (now - b.start > 120_000) buckets.delete(ip);
+  for (const [ip, b] of buckets)
+    if (now - b.start > 120_000) buckets.delete(ip);
 }, 60_000).unref();
 
 const safeEqual = (a, b) => {
@@ -366,10 +429,14 @@ function validSession(seg) {
   return safeEqual(m[2], signSession(exp));
 }
 /** Un segmento de ruta es válido si es el TOKEN maestro o una sesión vigente. */
-const authorized = (seg) => safeEqual(seg, TOKEN) || validSession(seg) || !!accounts.userOf(seg);
+const authorized = (seg) =>
+  safeEqual(seg, TOKEN) || validSession(seg) || !!accounts.userOf(seg);
 
 /** IP real: nginx la fija en X-Real-IP (X-Forwarded-For lo puede falsear el cliente). */
-const clientIp = (req) => (req.headers["x-real-ip"] || req.socket.remoteAddress || "").toString().trim();
+const clientIp = (req) =>
+  (req.headers["x-real-ip"] || req.socket.remoteAddress || "")
+    .toString()
+    .trim();
 
 /** Frena la fuerza bruta del login: por IP (8 fallos / 15 min) y global (300 / hora). */
 const failures = new Map();
@@ -395,7 +462,8 @@ function loginFailed(ip) {
 }
 setInterval(() => {
   const now = Date.now();
-  for (const [ip, f] of failures) if (now - f.start > 900_000) failures.delete(ip);
+  for (const [ip, f] of failures)
+    if (now - f.start > 900_000) failures.delete(ip);
 }, 60_000).unref();
 
 function readJson(req, limit = 2048) {
@@ -452,7 +520,10 @@ function parseRange(range, size) {
 async function serveLive(req, res, entry, headers) {
   const r = parseRange(req.headers.range, entry.size);
   if (!r) {
-    res.writeHead(416, { ...headers, "Content-Range": `bytes */${entry.size}` });
+    res.writeHead(416, {
+      ...headers,
+      "Content-Range": `bytes */${entry.size}`,
+    });
     return res.end();
   }
   const out = {
@@ -462,7 +533,8 @@ async function serveLive(req, res, entry, headers) {
     "Content-Length": r.end - r.start + 1,
     "Cache-Control": "private, max-age=3600",
   };
-  if (r.status === 206) out["Content-Range"] = `bytes ${r.start}-${r.end}/${entry.size}`;
+  if (r.status === 206)
+    out["Content-Range"] = `bytes ${r.start}-${r.end}/${entry.size}`;
   res.writeHead(r.status, out);
   if (req.method === "HEAD") return res.end();
   let closed = false;
@@ -484,11 +556,13 @@ async function serveLive(req, res, entry, headers) {
       let avail = 0;
       if (fh) avail = Math.min((await fh.stat()).size, r.end + 1) - pos;
       if (avail > 0) {
-        const n = (await fh.read(buf, 0, Math.min(buf.length, avail), pos)).bytesRead;
+        const n = (await fh.read(buf, 0, Math.min(buf.length, avail), pos))
+          .bytesRead;
         if (n > 0) {
           pos += n;
           idleSince = Date.now();
-          if (!res.write(buf.subarray(0, n))) await new Promise((ok) => res.once("drain", ok));
+          if (!res.write(buf.subarray(0, n)))
+            await new Promise((ok) => res.once("drain", ok));
           continue;
         }
       }
@@ -548,6 +622,7 @@ const accounts = await createAccounts({
   token: TOKEN,
   dataDir: DATA_DIR,
   accessPassword: ACCESS_PASSWORD,
+  adminPassword: env.ADMIN_PASSWORD || ACCESS_PASSWORD,
   requireCode: env.REQUIRE_CODE === "1",
   googleClientId: GOOGLE_CLIENT_ID,
   sessionDays: SESSION_DAYS,
@@ -558,7 +633,10 @@ const accounts = await createAccounts({
 const server = http.createServer(async (req, res) => {
   const cors = corsHeaders(req);
   const text = (code, body) => {
-    res.writeHead(code, { ...cors, "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(code, {
+      ...cors,
+      "Content-Type": "text/plain; charset=utf-8",
+    });
     res.end(body);
   };
   try {
@@ -569,32 +647,51 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
     const ip = clientIp(req);
     // Si hay lista de orígenes, el navegador debe enviar uno permitido.
-    const originBlocked = ORIGINS.length && req.headers.origin && !cors["Access-Control-Allow-Origin"];
+    const originBlocked =
+      ORIGINS.length &&
+      req.headers.origin &&
+      !cors["Access-Control-Allow-Origin"];
 
     if (req.method === "POST" && url.pathname === "/login") {
       if (!ACCESS_PASSWORD) return text(404, "no encontrado");
       if (originBlocked) return text(403, "origen no permitido");
-      if (loginBlocked(ip)) return text(429, "demasiados intentos, espera unos minutos");
+      if (loginBlocked(ip))
+        return text(429, "demasiados intentos, espera unos minutos");
       const body = await readJson(req);
-      const pw = body && typeof body.password === "string" ? body.password.slice(0, 200) : "";
+      const pw =
+        body && typeof body.password === "string"
+          ? body.password.slice(0, 200)
+          : "";
       if (!pw || !safeEqual(sha256(pw), sha256(ACCESS_PASSWORD))) {
         loginFailed(ip);
         await new Promise((r) => setTimeout(r, 400));
         return text(401, "contraseña incorrecta");
       }
       failures.delete(ip);
-      res.writeHead(200, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.writeHead(200, {
+        ...cors,
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
       return res.end(JSON.stringify(makeSession()));
     }
 
-    if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/me/")) {
+    if (
+      url.pathname.startsWith("/auth/") ||
+      url.pathname.startsWith("/me/") ||
+      url.pathname.startsWith("/admin/")
+    ) {
       const handled = await accounts.handle({
         req,
         res,
         url,
         ip,
         json: (code, obj) => {
-          res.writeHead(code, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
+          res.writeHead(code, {
+            ...cors,
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+          });
           res.end(JSON.stringify(obj));
         },
         text,
@@ -607,10 +704,13 @@ const server = http.createServer(async (req, res) => {
       return text(404, "no encontrado");
     }
 
-    if (req.method !== "GET" && req.method !== "HEAD") return text(405, "método no permitido");
+    if (req.method !== "GET" && req.method !== "HEAD")
+      return text(405, "método no permitido");
     if (url.pathname === "/health") return text(200, "ok");
 
-    const m = /^\/([^/]+)\/(stream|prefetch|check|status)(?:\/([^/]+))?$/.exec(url.pathname);
+    const m = /^\/([^/]+)\/(stream|prefetch|check|status)(?:\/([^/]+))?$/.exec(
+      url.pathname,
+    );
     let seg = "";
     try {
       seg = m ? decodeURIComponent(m[1]) : "";
@@ -623,9 +723,16 @@ const server = http.createServer(async (req, res) => {
     const [, , kind, id] = m;
     if (kind === "check") return text(200, "ok");
     if (kind === "status") {
-      const retryIn = Math.max(0, Math.ceil((userBlockedUntil - Date.now()) / 1000));
+      const retryIn = Math.max(
+        0,
+        Math.ceil((userBlockedUntil - Date.now()) / 1000),
+      );
       const proxy = String(env.YTDLP_PROXY || "");
-      const exit = /tailscale/.test(proxy) ? "movil" : proxy ? "warp" : "directo";
+      const exit = /tailscale/.test(proxy)
+        ? "movil"
+        : proxy
+          ? "warp"
+          : "directo";
       return text(200, JSON.stringify({ blocked: retryIn > 0, retryIn, exit }));
     }
     if (!id) return text(404, "no encontrado");
@@ -652,13 +759,15 @@ const server = http.createServer(async (req, res) => {
     if (!fs.existsSync(file)) {
       const qi = prefetchQueue.indexOf(key);
       if (qi >= 0) prefetchQueue.splice(qi, 1);
-      if (Date.now() < userBlockedUntil && !inflight.has(key)) return text(503, "bloqueo temporal de YouTube");
+      if (Date.now() < userBlockedUntil && !inflight.has(key))
+        return text(503, "bloqueo temporal de YouTube");
       prefetching.delete(key); // si ya se estaba precargando, ahora es una petición real
       const job = download(key);
       const entry = live.get(key);
       if (entry) {
         await waitMetaOrDone(entry);
-        if (entry.size && !entry.done) return void (await serveLive(req, res, entry, cors));
+        if (entry.size && !entry.done)
+          return void (await serveLive(req, res, entry, cors));
       }
       const ok = await job;
       if (!ok || !fs.existsSync(file)) return text(502, "descarga fallida");
@@ -675,7 +784,9 @@ const server = http.createServer(async (req, res) => {
 
 async function pruneCache() {
   try {
-    const names = (await fsp.readdir(CACHE_DIR)).filter((n) => n.endsWith(".webm"));
+    const names = (await fsp.readdir(CACHE_DIR)).filter((n) =>
+      n.endsWith(".webm"),
+    );
     const items = [];
     for (const n of names) {
       const p = path.join(CACHE_DIR, n);
@@ -698,4 +809,6 @@ async function pruneCache() {
 }
 setInterval(pruneCache, 5 * 60_000).unref();
 
-server.listen(PORT, () => console.log(`NIVU stream server en :${PORT} (caché ${CACHE_DIR})`));
+server.listen(PORT, () =>
+  console.log(`NIVU stream server en :${PORT} (caché ${CACHE_DIR})`),
+);
