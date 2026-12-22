@@ -15,6 +15,8 @@ import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { SpSleep } from "@/components/spotify/sp-sleep";
+import { SpAudio } from "@/components/spotify/sp-audio";
+import { SpLyricsButton } from "@/components/spotify/sp-lyrics";
 import {
   PlayGlyph,
   SpSlider,
@@ -249,7 +251,9 @@ export function SpNowPlaying() {
       </div>
 
       <div className="sp-np-bottom">
+        <SpAudio />
         <SpSleep />
+        <SpLyricsButton />
         <SpIcon title="Cola de reproducción" onClick={() => setQueue(true)}>
           <ListMusic />
         </SpIcon>

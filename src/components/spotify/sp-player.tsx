@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { SpSleep } from "@/components/spotify/sp-sleep";
+import { SpAudio } from "@/components/spotify/sp-audio";
+import { SpLyricsButton } from "@/components/spotify/sp-lyrics";
 import { SpHeat } from "@/components/spotify/sp-heat";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
@@ -258,8 +260,10 @@ function PlayerBar({ track }: { track: QueueTrack }) {
           </div>
         </div>
         <div className="sp-tools">
+          <SpLyricsButton />
           <QueuePopover />
           <PlayerMoreMenu track={track} />
+          <SpAudio />
           <SpSleep />
           <SpIcon
             title={vol ? "Silenciar" : "Activar sonido"}
