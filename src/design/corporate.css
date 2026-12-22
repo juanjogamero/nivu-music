@@ -369,3 +369,42 @@
   color: #f1c9cc;
   font-size: 13px;
 }
+
+/* «Continuar con Google»: botón propio con el estilo de la app; el botón oficial de
+   Google (necesario para el inicio de sesión) va encima, invisible y estirado. */
+.nivu-google {
+  position: relative;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.nivu-google-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(250 250 250 / 0.22);
+  background: transparent;
+  color: #fafafa;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s;
+  pointer-events: none;
+}
+.nivu-google:hover .nivu-google-face {
+  background: rgb(250 250 250 / 0.08);
+}
+.nivu-google-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+  height: 40px;
+  opacity: 0.01;
+  transform-origin: 0 0;
+  transform: scale(var(--gx, 1), var(--gy, 1));
+  color-scheme: light;
+}
