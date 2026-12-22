@@ -39,7 +39,6 @@ import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
 import { useScrubStore } from "@/lib/store/scrub";
 import { bestThumb, useArtColor } from "@/lib/use-art-color";
 
-
 /** ¿Pantalla de ordenador/tablet horizontal? Ahí la portada y la letra van lado a lado. */
 function useWide(): boolean {
   const q = "(min-width: 900px) and (min-height: 560px)";
@@ -56,7 +55,10 @@ function useWide(): boolean {
 /** iPhone/iPad (incluido iPadOS, que se presenta como Mac con pantalla táctil). */
 function isIos(): boolean {
   const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Mac") && navigator.maxTouchPoints > 1);
+  return (
+    /iPhone|iPad|iPod/.test(ua) ||
+    (ua.includes("Mac") && navigator.maxTouchPoints > 1)
+  );
 }
 
 /** Reproductor a pantalla completa (móvil y ordenador) (como «Reproduciendo» en la app de Spotify). */
@@ -64,10 +66,26 @@ export function SpNowPlaying() {
   const open = useFullscreenStore((s) => s.open);
   const setOpen = useFullscreenStore((s) => s.setOpen);
   const track = usePlaybackStore(currentTrack);
-  const { playing, status, position, duration, shuffle, repeat, volume, muted } =
-    usePlayerState();
-  const { toggle, next, prev, seek, setShuffle, cycleRepeat, setVolume, toggleMute } =
-    usePlaybackStore.getState();
+  const {
+    playing,
+    status,
+    position,
+    duration,
+    shuffle,
+    repeat,
+    volume,
+    muted,
+  } = usePlayerState();
+  const {
+    toggle,
+    next,
+    prev,
+    seek,
+    setShuffle,
+    cycleRepeat,
+    setVolume,
+    toggleMute,
+  } = usePlaybackStore.getState();
   const scrub = useScrubStore((s) => s.scrub);
   const setScrub = useScrubStore((s) => s.setScrub);
   const { songs, toggleSong } = useLibrary();
@@ -76,8 +94,8 @@ export function SpNowPlaying() {
   const setTab = useNpUi((s) => s.setTab);
   const wide = useWide();
   const ios = useMemo(isIos, []);
-  // En pantallas anchas la portada siempre se ve: el panel de la derecha es Letra o Cola.
-  const panel = wide && tab === "art" ? "lyrics" : tab;
+  // La letra y la cola solo salen si las pides; en pantallas anchas se ponen al lado de la portada.
+  const panel = tab;
 
   useEffect(() => {
     if (!open) return;
@@ -167,7 +185,10 @@ export function SpNowPlaying() {
     <div
       ref={rootRef}
       className={
-        "np" + (closing ? " is-closing" : "") + (ios ? " is-ios" : "") + (wide ? " is-wide" : "")
+        "np" +
+        (closing ? " is-closing" : "") +
+        (ios ? " is-ios" : "") +
+        (wide ? " is-wide" : "")
       }
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -178,34 +199,47 @@ export function SpNowPlaying() {
       aria-label={`Reproduciendo ${track.title}`}
       style={{ "--tint": color } as React.CSSProperties}
     >
-      {cover && <div className="np-bg" style={{ backgroundImage: `url(${cover})` }} aria-hidden="true" />}
+      {cover && (
+        <div
+          className="np-bg"
+          style={{ backgroundImage: `url(${cover})` }}
+          aria-hidden="true"
+        />
+      )}
       <div className="np-shade" aria-hidden="true" />
 
       <header className="np-top">
-        <button type="button" className="np-glass np-round" aria-label="Cerrar" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className="np-glass np-round"
+          aria-label="Cerrar"
+          onClick={() => setOpen(false)}
+        >
           <ChevronDown />
         </button>
         <div className="np-tabs np-glass" role="tablist" aria-label="Vista">
-          {(["art", "lyrics", "queue"] as const)
-            .filter((t) => !(wide && t === "art"))
-            .map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={panel === t}
-                className={panel === t ? "is-on" : ""}
-                onClick={() => setTab(t)}
-              >
-                {t === "art" ? "Portada" : t === "lyrics" ? "Letra" : "Cola"}
-              </button>
-            ))}
+          {(["art", "lyrics", "queue"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={panel === t}
+              className={panel === t ? "is-on" : ""}
+              onClick={() => setTab(t)}
+            >
+              {t === "art" ? "Portada" : t === "lyrics" ? "Letra" : "Cola"}
+            </button>
+          ))}
         </div>
-        <PlayerMoreMenu track={track} side="bottom" className="np-glass np-round" />
+        <PlayerMoreMenu
+          track={track}
+          side="bottom"
+          className="np-glass np-round"
+        />
       </header>
 
       <main className="np-main">
-        {(!wide ? panel === "art" : true) && (
+        {(wide || panel === "art") && (
           <section className="np-cover">
             <Thumbnail
               thumbnails={track.thumbnails}
@@ -217,12 +251,10 @@ export function SpNowPlaying() {
           </section>
         )}
         {panel !== "art" && (
-          <section className={"np-panel" + (panel === "queue" ? " is-queue" : "")}>
-            {panel === "lyrics" ? (
-              <LyricsPanel track={track} />
-            ) : (
-              <QueueBody />
-            )}
+          <section
+            className={"np-panel" + (panel === "queue" ? " is-queue" : "")}
+          >
+            {panel === "lyrics" ? <LyricsPanel track={track} /> : <QueueBody />}
           </section>
         )}
       </main>
@@ -232,7 +264,11 @@ export function SpNowPlaying() {
           <div className="np-text">
             <b>{track.title}</b>
             <span>
-              <ArtistLinks artists={track.artists} fallback={track.subtitle ?? ""} className="" />
+              <ArtistLinks
+                artists={track.artists}
+                fallback={track.subtitle ?? ""}
+                className=""
+              />
             </span>
           </div>
           <SpIcon
@@ -253,6 +289,7 @@ export function SpNowPlaying() {
         </div>
 
         <div className="np-progress">
+          <span>{formatTime(shown)}</span>
           <SpSlider
             label="Posición de la canción"
             value={shown}
@@ -266,17 +303,23 @@ export function SpNowPlaying() {
             }}
             className="is-np"
           />
-          <div className="np-times">
-            <span>{formatTime(shown)}</span>
-            <span>{formatTime(duration)}</span>
-          </div>
+          <span>{formatTime(duration)}</span>
         </div>
 
         <div className="np-controls">
-          <SpIcon title="Aleatorio" on={shuffle} className="has-dot is-lg" onClick={() => setShuffle(!shuffle)}>
+          <SpIcon
+            title="Aleatorio"
+            on={shuffle}
+            className="has-dot is-lg"
+            onClick={() => setShuffle(!shuffle)}
+          >
             <Shuffle />
           </SpIcon>
-          <SpIcon title="Anterior" className="is-xl" onClick={() => (position > 4 ? seek(0) : prev())}>
+          <SpIcon
+            title="Anterior"
+            className="is-xl"
+            onClick={() => (position > 4 ? seek(0) : prev())}
+          >
             <SkipBack fill="currentColor" />
           </SpIcon>
           <button
@@ -304,18 +347,44 @@ export function SpNowPlaying() {
           <SpAudio />
           <SpSleep />
           <SpDownloadButton track={track} />
-          <SpIcon title="Letra" on={panel === "lyrics"} className="has-dot" onClick={() => setTab(panel === "lyrics" ? "art" : "lyrics")}>
+          <SpIcon
+            title="Letra"
+            on={panel === "lyrics"}
+            className="has-dot"
+            onClick={() => setTab(panel === "lyrics" ? "art" : "lyrics")}
+          >
             <Mic2 />
           </SpIcon>
-          <SpIcon title="Cola de reproducción" on={panel === "queue"} className="has-dot" onClick={() => setTab(panel === "queue" ? "art" : "queue")}>
+          <SpIcon
+            title="Cola de reproducción"
+            on={panel === "queue"}
+            className="has-dot"
+            onClick={() => setTab(panel === "queue" ? "art" : "queue")}
+          >
             <ListMusic />
           </SpIcon>
           {wide && (
             <div className="np-vol">
-              <SpIcon title={vol === 0 ? "Activar sonido" : "Silenciar"} onClick={toggleMute}>
-                {vol === 0 ? <VolumeX /> : vol < 0.5 ? <Volume1 /> : <Volume2 />}
+              <SpIcon
+                title={vol === 0 ? "Activar sonido" : "Silenciar"}
+                onClick={toggleMute}
+              >
+                {vol === 0 ? (
+                  <VolumeX />
+                ) : vol < 0.5 ? (
+                  <Volume1 />
+                ) : (
+                  <Volume2 />
+                )}
               </SpIcon>
-              <SpSlider label="Volumen" value={vol} max={1} step={0.01} onChange={setVolume} className="is-volume" />
+              <SpSlider
+                label="Volumen"
+                value={vol}
+                max={1}
+                step={0.01}
+                onChange={setVolume}
+                className="is-volume"
+              />
             </div>
           )}
         </div>

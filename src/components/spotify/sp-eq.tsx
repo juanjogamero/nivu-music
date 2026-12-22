@@ -19,7 +19,8 @@ const PRESETS: { id: EqPreset; label: string }[] = [
 ];
 
 const freqLabel = (hz: number) => (hz >= 1000 ? `${hz / 1000}k` : String(hz));
-const dbLabel = (g: number) => `${g > 0 ? "+" : ""}${Number.isInteger(g) ? g : g.toFixed(1)}`;
+const dbLabel = (g: number) =>
+  `${g > 0 ? "+" : ""}${Number.isInteger(g) ? g : g.toFixed(1)}`;
 
 /** Un deslizador vertical de banda: arrastra, usa las flechas o pulsa dos veces para volver a 0. */
 function Band({
@@ -65,8 +66,10 @@ function Band({
         onDoubleClick={() => onChange(0)}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 3 : 1;
-          if (e.key === "ArrowUp" || e.key === "ArrowRight") onChange(Math.min(EQ_RANGE, gain + step));
-          else if (e.key === "ArrowDown" || e.key === "ArrowLeft") onChange(Math.max(-EQ_RANGE, gain - step));
+          if (e.key === "ArrowUp" || e.key === "ArrowRight")
+            onChange(Math.min(EQ_RANGE, gain + step));
+          else if (e.key === "ArrowDown" || e.key === "ArrowLeft")
+            onChange(Math.max(-EQ_RANGE, gain - step));
           else if (e.key === "Home" || e.key === "0") onChange(0);
           else return;
           e.preventDefault();
@@ -75,7 +78,11 @@ function Band({
         <i className="eq-zero" />
         <i
           className={"eq-fill " + (up ? "is-up" : "is-down")}
-          style={up ? { bottom: "50%", height: `${pct - 50}%` } : { top: "50%", height: `${50 - pct}%` }}
+          style={
+            up
+              ? { bottom: "50%", height: `${pct - 50}%` }
+              : { top: "50%", height: `${50 - pct}%` }
+          }
         />
         <b className="eq-thumb" style={{ bottom: `${pct}%` }} />
       </div>
@@ -102,7 +109,12 @@ function Curve({ gains }: { gains: number[] }) {
   const last = pts[pts.length - 1];
   d += ` L${W} ${last[1]}`;
   return (
-    <svg className="eq-curve" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+    <svg
+      className="eq-curve"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="eq-curve-zero" />
       <path d={`${d} L${W} ${H / 2} L0 ${H / 2} Z`} className="eq-curve-fill" />
       <path d={d} className="eq-curve-line" />
@@ -130,8 +142,18 @@ export function SpEqDialog() {
 
   if (!open) return null;
   return (
-    <div className="eq-root" role="dialog" aria-modal="true" aria-label="Ecualizador">
-      <button type="button" className="eq-scrim" aria-label="Cerrar" onClick={() => setOpen(false)} />
+    <div
+      className="eq-root"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ecualizador"
+    >
+      <button
+        type="button"
+        className="eq-scrim"
+        aria-label="Cerrar"
+        onClick={() => setOpen(false)}
+      />
       <div className="eq-sheet">
         <span className="eq-grip" aria-hidden="true" />
         <header>
@@ -146,7 +168,12 @@ export function SpEqDialog() {
           >
             <i />
           </button>
-          <button type="button" className="eq-x" aria-label="Cerrar" onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            className="eq-x"
+            aria-label="Cerrar"
+            onClick={() => setOpen(false)}
+          >
             <X />
           </button>
         </header>
@@ -165,7 +192,11 @@ export function SpEqDialog() {
               {p.label}
             </button>
           ))}
-          {preset === "custom" && <button type="button" className={enabled ? "is-on" : ""}>Personalizado</button>}
+          {preset === "custom" && (
+            <button type="button" className={enabled ? "is-on" : ""}>
+              Personalizado
+            </button>
+          )}
         </div>
 
         <div className={"eq-board" + (enabled ? "" : " is-off")}>
@@ -183,7 +214,8 @@ export function SpEqDialog() {
                 gain={gains[i]}
                 onChange={(g) => {
                   st.setBandGain(i, g);
-                  if (!usePlaybackSettings.getState().eqEnabled) st.setEqEnabled(true);
+                  if (!usePlaybackSettings.getState().eqEnabled)
+                    st.setEqEnabled(true);
                 }}
               />
             ))}
@@ -192,14 +224,20 @@ export function SpEqDialog() {
 
         <footer>
           <label>
-            <input type="checkbox" checked={norm} onChange={(e) => st.setNormalizeVolume(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={norm}
+              onChange={(e) => st.setNormalizeVolume(e.target.checked)}
+            />
             Volumen parejo entre canciones
           </label>
           <button
             type="button"
             onClick={() => {
               st.setEqPreset("flat");
-              usePlaybackSettings.setState({ eqCustomGains: [...EQ_PRESETS.flat] });
+              usePlaybackSettings.setState({
+                eqCustomGains: [...EQ_PRESETS.flat],
+              });
             }}
           >
             Restablecer

@@ -44,7 +44,10 @@ export function LyricsPanel({ track }: { track: QueueTrack }) {
   }, [idx]);
 
   if (isLoading) return <p className="nv-empty">Buscando la letra…</p>;
-  if (!data) return <p className="nv-empty">No hemos encontrado la letra de esta canción.</p>;
+  if (!data)
+    return (
+      <p className="nv-empty">No hemos encontrado la letra de esta canción.</p>
+    );
   return (
     <>
       <div className="nv-lyrics" ref={listRef}>
