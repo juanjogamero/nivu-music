@@ -797,3 +797,27 @@ test("salud y operaciones del servidor", async () => {
     404,
   );
 });
+
+test("admin: precargar la biblioteca de las cuentas", async () => {
+  const { session } = await (await reg("musica@b.es")).json();
+  const tracks = {
+    jNQXAC9IVRw: { id: "jNQXAC9IVRw", isLiked: true, lastPlayedAt: 5 },
+    aaaaaaaaaaa: { id: "aaaaaaaaaaa", isLiked: false, lastPlayedAt: 9 },
+    "no-valido": { id: "no-valido", isLiked: true },
+  };
+  await fetch(`${BASE}/me/${session}/sync`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rev: 0, blob: { library: { tracks } } }),
+  });
+  const s = await adminLogin();
+  assert.equal(
+    (await adm("/admin/ops/warm-library", { method: "POST" })).status,
+    401,
+  );
+  const r = await (
+    await adm("/admin/ops/warm-library", { method: "POST", session: s })
+  ).json();
+  assert.ok(r.found >= 2, JSON.stringify(r));
+  assert.ok(r.queued >= 0 && typeof r.pending === "number");
+});

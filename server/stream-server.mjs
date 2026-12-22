@@ -135,6 +135,8 @@ let fastBadUntil = 0;
 /** Contadores de extracciones (para el panel de administración). */
 const ytStats = { ok: 0, fail: 0, lastOk: 0, lastFail: 0, lastError: "" };
 const prefetchQueue = [];
+/** Precarga masiva (biblioteca de las cuentas): solo avanza cuando no hay nada más que hacer. */
+const bulkQueue = [];
 const prefetching = new Set();
 // Ritmo: una precarga nueva como mucho cada PREFETCH_GAP_MS (muchas extracciones seguidas desde
 // una sola IP parecen un bot). Y si YouTube empieza a bloquear (403 / "no eres un bot"), las
@@ -166,7 +168,7 @@ function pumpPrefetch() {
   const now = Date.now();
   const wait = Math.max(prefetchPausedUntil, nextPrefetchAt) - now;
   if (wait > 0) {
-    if (prefetchQueue.length && !pumpTimer) {
+    if ((prefetchQueue.length || bulkQueue.length) && !pumpTimer) {
       pumpTimer = setTimeout(() => {
         pumpTimer = null;
         pumpPrefetch();
@@ -175,11 +177,11 @@ function pumpPrefetch() {
     return;
   }
   while (
-    prefetchQueue.length &&
+    (prefetchQueue.length || bulkQueue.length) &&
     prefetching.size < PREFETCH_CONC &&
     inflight.size === prefetching.size
   ) {
-    const id = prefetchQueue.shift();
+    const id = prefetchQueue.length ? prefetchQueue.shift() : bulkQueue.shift();
     if (fs.existsSync(filePath(id)) || inflight.has(id)) continue;
     prefetching.add(id);
     nextPrefetchAt = Date.now() + PREFETCH_GAP_MS;
@@ -189,7 +191,11 @@ function pumpPrefetch() {
     });
     if (PREFETCH_GAP_MS > 0) break; // el siguiente espera su turno
   }
-  if (prefetchQueue.length && PREFETCH_GAP_MS > 0 && !pumpTimer) {
+  if (
+    (prefetchQueue.length || bulkQueue.length) &&
+    PREFETCH_GAP_MS > 0 &&
+    !pumpTimer
+  ) {
     pumpTimer = setTimeout(() => {
       pumpTimer = null;
       pumpPrefetch();
@@ -988,12 +994,27 @@ async function health(force = false) {
       lastError: ytStats.lastError,
       active,
       waiting: waiting.length,
-      prefetchQueue: prefetchQueue.length,
+      prefetchQueue: prefetchQueue.length + bulkQueue.length,
     },
     checkedAt: now,
   };
   healthCache = { t: now, v };
   return v;
+}
+
+function warmBulk(ids, quality = "high") {
+  let n = 0;
+  for (const raw of ids) {
+    if (!/^[\w-]{11}$/.test(raw)) continue;
+    const key = cacheKey(raw, quality);
+    if (fs.existsSync(filePath(key)) || inflight.has(key)) continue;
+    if (bulkQueue.includes(key) || prefetchQueue.includes(key)) continue;
+    if (bulkQueue.length >= 400) break;
+    bulkQueue.push(key);
+    n++;
+  }
+  pumpPrefetch();
+  return { queued: n, pending: bulkQueue.length };
 }
 
 async function probeYoutube() {
@@ -1097,6 +1118,7 @@ const accounts = await createAccounts({
     resetBlocks,
     logs: getLogs,
     metrics: getMetrics,
+    warmBulk,
   },
   info: async () => {
     const c = await cacheStats();

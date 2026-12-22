@@ -740,6 +740,39 @@ export async function createAccounts({
         json(200, await ops.health(url.searchParams.get("force") === "1"));
         return true;
       }
+      if (req.method === "POST" && p === "/admin/ops/warm-library") {
+        if (!ops?.warmBulk) return (text(404, "no encontrado"), true);
+        const seen = new Map();
+        let names = [];
+        try {
+          names = await fsp.readdir(path.join(dataDir, "blobs"));
+        } catch {
+          /* sin copias todavía */
+        }
+        for (const n of names) {
+          try {
+            const b = JSON.parse(
+              await fsp.readFile(path.join(dataDir, "blobs", n), "utf8"),
+            );
+            for (const t of Object.values(b?.blob?.library?.tracks || {})) {
+              if (!t || typeof t.id !== "string") continue;
+              const w = (t.isLiked ? 2e13 : 0) + (Number(t.lastPlayedAt) || 0);
+              if (w > (seen.get(t.id) || -1)) seen.set(t.id, w);
+            }
+          } catch {
+            /* copia ilegible: se salta */
+          }
+        }
+        const ids = [...seen.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 300)
+          .map(([id]) => id);
+        const r = ops.warmBulk(ids);
+        logEvent("operacion", null, "warm-library");
+        await saveUsers();
+        json(200, { found: ids.length, ...r });
+        return true;
+      }
       const om =
         /^\/admin\/ops\/(probe-youtube|clear-cache|reset-blocks)$/.exec(p);
       if (om && req.method === "POST") {

@@ -223,7 +223,7 @@ export const adminHealth = (force = false) =>
   call<AdminHealth>(`/admin/health${force ? "?force=1" : ""}`);
 
 export const adminOp = <T = Record<string, unknown>>(
-  op: "probe-youtube" | "clear-cache" | "reset-blocks",
+  op: "probe-youtube" | "clear-cache" | "reset-blocks" | "warm-library",
 ) => call<T>(`/admin/ops/${op}`, { method: "POST" });
 
 export type AdminLog = {

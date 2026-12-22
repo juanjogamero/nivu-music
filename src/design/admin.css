@@ -974,3 +974,5 @@
 .adm-spark.is-bad .adm-spark-fill { fill: rgba(241, 94, 108, 0.12); }
 @media (prefers-reduced-motion: reduce) { .adm-heart { animation: none; } }
 @media (max-width: 860px) { .adm-beats { grid-template-columns: 1fr; } }
+.adm-warm { margin-bottom: 16px; }
+.adm-warm p { margin: 4px 0 0; color: var(--a-sub); font-size: 13px; }

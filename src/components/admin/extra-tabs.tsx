@@ -281,6 +281,7 @@ export function MessagesTab({
 const OPS: Record<string, { label: string; confirm?: string }> = {
   "probe-youtube": { label: "Probar YouTube ahora" },
   "reset-blocks": { label: "Reintentar ahora" },
+  "warm-library": { label: "Precargar la música de todas las cuentas" },
   "clear-cache": {
     label: "Vaciar caché",
     confirm:
@@ -303,7 +304,9 @@ export function HealthTab({ onError }: { onError: OnError }) {
     return () => clearInterval(t);
   }, [load]);
 
-  const run = async (op: "probe-youtube" | "reset-blocks" | "clear-cache") => {
+  const run = async (
+    op: "probe-youtube" | "reset-blocks" | "clear-cache" | "warm-library",
+  ) => {
     const cfg = OPS[op];
     if (cfg.confirm && !confirm(cfg.confirm)) return;
     setRunning(op);
@@ -315,6 +318,12 @@ export function HealthTab({ onError }: { onError: OnError }) {
           r.ok
             ? `YouTube responde bien (${Math.round(Number(r.ms) / 100) / 10} s).`
             : `YouTube no responde: ${String(r.error || "sin detalle").slice(0, 200)}`,
+        );
+      else if (op === "warm-library")
+        setNote(
+          Number(r.found) === 0
+            ? "Aún no hay canciones guardadas en las cuentas."
+            : `${r.found} canciones encontradas; ${r.queued} se bajarán poco a poco (una cada pocos segundos) y el resto ya estaba guardado.`,
         );
       else if (op === "clear-cache") setNote("Caché vaciada.");
       else setNote("Bloqueos reiniciados: se vuelve a intentar.");
@@ -378,6 +387,28 @@ export function HealthTab({ onError }: { onError: OnError }) {
             </div>
           </div>
         ))}
+      </div>
+      <div className="adm-card adm-warm">
+        <span>Música lista antes de que la pidan</span>
+        <p>
+          Baja al servidor las canciones de «Me gusta» y las más escuchadas de
+          todas las cuentas (hasta 300), a ritmo suave para no levantar
+          sospechas en YouTube. Así suenan al instante aunque YouTube bloquee
+          después.
+        </p>
+        <div className="adm-check-actions">
+          <button
+            className="adm-btn is-primary"
+            disabled={running !== null}
+            onClick={() => void run("warm-library")}
+            type="button"
+          >
+            {running === "warm-library" ? (
+              <Loader2Icon className="adm-spin" />
+            ) : null}
+            {OPS["warm-library"].label}
+          </button>
+        </div>
       </div>
       <div className="adm-srv adm-yt">
         <div className="adm-card">
