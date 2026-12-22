@@ -62,6 +62,8 @@ export type PlaybackState = {
    * seed + epoch rather than the seed alone.
    */
   radioEpoch: number;
+  /** Se pulsó «Siguiente» al final de la cola con la radio activa: avanzar en cuanto llegue. */
+  advanceWhenRadio: boolean;
 
   /**
    * Pending /next continuation for the current queue's source — set when
@@ -184,8 +186,10 @@ const playbackStateCreator: StateCreator<PlaybackState> = (set, get) => ({
   index: -1,
   shuffle: false,
   repeat: "off",
-  autoRadio: false,
+  // Radio automática activada por defecto: al acabar la cola sigue con música parecida.
+  autoRadio: true,
   radioEpoch: 0,
+  advanceWhenRadio: false,
   queueContinuation: undefined,
 
   status: "idle",
@@ -400,6 +404,14 @@ const playbackStateCreator: StateCreator<PlaybackState> = (set, get) => ({
     let nextIndex = index + 1;
     if (nextIndex >= queue.length) {
       if (repeat !== "all") {
+        // Radio activa: pedir canciones parecidas y avanzar en cuanto lleguen.
+        if (get().autoRadio && !get().queueContinuation) {
+          set((st) => ({
+            radioEpoch: st.radioEpoch + 1,
+            advanceWhenRadio: true,
+          }));
+          return;
+        }
         set({ playing: false, position: 0 });
         return;
       }
@@ -503,7 +515,13 @@ export const usePlaybackStore = isFloatingPlayerWindow()
   : create<PlaybackState>()(
       persist(playbackStateCreator, {
         name: "ytm-playback",
-        version: 1,
+        version: 2,
+        // v2: la radio automática pasa a estar activada por defecto (también para quien la tenía guardada en off).
+        migrate: (persisted, version) => {
+          const p = (persisted ?? {}) as Record<string, unknown>;
+          if (version < 2) p.autoRadio = true;
+          return p as never;
+        },
         // Only the user-facing settings + the queue itself are saved.
         // Volatile fields (status, streamUrl, error, pendingSeek) and
         // `playing` are reset on rehydrate so a fresh launch never

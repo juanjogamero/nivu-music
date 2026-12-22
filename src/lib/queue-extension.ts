@@ -81,12 +81,19 @@ export function useQueueExtension() {
         const s = usePlaybackStore.getState();
         const cur = s.index >= 0 ? s.queue[s.index]?.videoId : undefined;
         if (cur !== seedVideoId || s.index < s.queue.length - 1) return;
-        const rest = tracks.filter((t) => t.id !== seedVideoId);
+        const inQueue = new Set(s.queue.map((t) => t.videoId));
+        const rest = tracks.filter((t) => !inQueue.has(t.id));
         if (rest.length) s.appendToQueue(rest);
+        // «Siguiente» se pulsó mientras llegaba la radio: avanzar ahora.
+        if (s.advanceWhenRadio) {
+          usePlaybackStore.setState({ advanceWhenRadio: false });
+          if (rest.length) usePlaybackStore.getState().next();
+        }
       })
       .catch(() => {
         // Allow a retry on transient failure.
         radioFetchedForRef.current = undefined;
+        usePlaybackStore.setState({ advanceWhenRadio: false });
       });
   }, [autoRadio, queueContinuation, qIndex, qLen, seedVideoId, radioEpoch]);
 }

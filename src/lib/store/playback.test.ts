@@ -127,12 +127,43 @@ describe("playback next()", () => {
   });
 
   it("stops at the end of the queue when repeat is off", () => {
-    setup({ queue: [track("a"), track("b")], index: 1, repeat: "off" });
+    setup({
+      queue: [track("a"), track("b")],
+      index: 1,
+      repeat: "off",
+      autoRadio: false,
+    });
     usePlaybackStore.getState().next();
     const s = usePlaybackStore.getState();
     expect(s.index).toBe(1);
     expect(s.playing).toBe(false);
     expect(s.position).toBe(0);
+  });
+
+  it("con la radio activa, «Siguiente» al final pide canciones parecidas y avanza cuando llegan", () => {
+    setup({
+      queue: [track("a")],
+      index: 0,
+      repeat: "off",
+      autoRadio: true,
+      radioEpoch: 0,
+    });
+    usePlaybackStore.getState().next();
+    let s = usePlaybackStore.getState();
+    expect(s.advanceWhenRadio).toBe(true);
+    expect(s.radioEpoch).toBe(1);
+    expect(s.playing).toBe(true);
+    // Llega la radio: la extensión añade pistas y vuelve a llamar a next().
+    s.appendToQueue([track("b"), track("c")]);
+    usePlaybackStore.setState({ advanceWhenRadio: false });
+    usePlaybackStore.getState().next();
+    s = usePlaybackStore.getState();
+    expect(s.index).toBe(1);
+    expect(s.queue[s.index].videoId).toBe("b");
+  });
+
+  it("la radio automática viene activada por defecto", () => {
+    expect(usePlaybackStore.getInitialState().autoRadio).toBe(true);
   });
 
   it("advances to the next track mid-queue", () => {
