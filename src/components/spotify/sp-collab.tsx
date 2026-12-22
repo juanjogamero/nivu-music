@@ -69,7 +69,7 @@ export function CollabListButton({
       disabled={busy || songs.length === 0}
       onClick={() => void go()}
     >
-      {busy ? <Loader2 className="sp-spin" /> : <UsersRound />}
+      {busy ? <Loader2 className="sp-rotate" /> : <UsersRound />}
     </button>
   );
 }

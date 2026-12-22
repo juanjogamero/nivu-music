@@ -2178,7 +2178,6 @@
 @keyframes sp-page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 @keyframes sp-pop {
@@ -2194,7 +2193,7 @@
 }
 /* Cambio de pantalla: la página entra con un fundido corto */
 .sp-page {
-  animation: sp-page-in 0.24s var(--sp-ease) both;
+  animation: sp-page-in 0.18s ease-out both;
 }
 /* Menús y desplegables */
 .sp-menu {
@@ -2203,15 +2202,6 @@
 }
 .sp-menu.is-left {
   transform-origin: top left;
-}
-/* Imágenes: aparecen con fundido en vez de «saltar» al cargar */
-.sp-card-img img,
-.sp-cover img,
-.sp-hero-img img,
-.sp-np-img img,
-.sp-tile img,
-.sp-quick-item img {
-  animation: sp-fade 0.3s var(--sp-ease) both;
 }
 /* Pulsación: respuesta mínima al tocar */
 .sp-btn:active,
@@ -2396,23 +2386,18 @@
     -webkit-tap-highlight-color: transparent;
   }
   .sp-page {
-    animation: sp-rise 0.36s var(--sp-ease) both;
+    animation: sp-page-in 0.2s ease-out both;
   }
-  /* Entrada escalonada de las secciones y accesos rápidos */
-  .sp-page section,
-  .sp-quick-item,
-  .sp-libpage > * {
-    animation: sp-rise 0.42s var(--sp-ease) both;
+  /* Sin blur en móvil: repintar un desenfoque en cada fotograma de scroll va a tirones */
+  .sp-home-chips,
+  .sp-mtop,
+  .sp-tabs {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
-  .sp-page section:nth-of-type(1),
-  .sp-quick-item:nth-child(-n + 2) { animation-delay: 0.04s; }
-  .sp-page section:nth-of-type(2),
-  .sp-quick-item:nth-child(n + 3):nth-child(-n + 4) { animation-delay: 0.09s; }
-  .sp-page section:nth-of-type(3),
-  .sp-quick-item:nth-child(n + 5):nth-child(-n + 6) { animation-delay: 0.14s; }
-  .sp-page section:nth-of-type(4),
-  .sp-quick-item:nth-child(n + 7) { animation-delay: 0.19s; }
-  .sp-page section:nth-of-type(n + 5) { animation-delay: 0.24s; }
+  .sp-home-chips {
+    background: #12221a;
+  }
 
   /* Pestañas: el icono activo «salta» un poco al cambiar */
   .sp-tabs a.is-on svg {
@@ -2769,7 +2754,7 @@
     transform: rotate(360deg);
   }
 }
-.sp-spin {
+.sp-rotate {
   animation: sp-rot 0.9s linear infinite;
 }
 .sp-dl-btn {
@@ -2905,6 +2890,41 @@
     -webkit-user-select: text;
     user-select: text;
   }
+}
+
+/* ===== Rendimiento de scroll ===== */
+/* Las estanterías fuera de pantalla no se pintan hasta que se acercan. */
+.sp-page section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+/* Sin máscara en los carruseles: forzaba repintar cada uno en cada fotograma de scroll. */
+.sp .shelf-edge-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.sp-main,
+.sp-lib-list,
+.sp-sheet-body {
+  overscroll-behavior: contain;
+}
+.sp-card,
+.sp-quick-item,
+.sp-lib-row {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Progreso fluido: la posición llega ~4 veces por segundo; el relleno se interpola. */
+@property --pct {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+.sp-range {
+  transition: --pct 0.28s linear;
+}
+.sp-range:active {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

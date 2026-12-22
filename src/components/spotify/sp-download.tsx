@@ -44,7 +44,7 @@ export function SpDownloadButton({ track }: { track: QueueTrack }) {
       }}
     >
       {busy ? (
-        <Loader2 className="sp-spin" />
+        <Loader2 className="sp-rotate" />
       ) : done ? (
         <CircleCheck />
       ) : (
@@ -90,7 +90,7 @@ export function DownloadListButton({
       }}
     >
       {busy ? (
-        <Loader2 className="sp-spin" />
+        <Loader2 className="sp-rotate" />
       ) : complete ? (
         <CircleCheck />
       ) : (

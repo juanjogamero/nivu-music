@@ -1,3 +1,4 @@
+import { IS_WEB } from "@/lib/platform";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ShelfCard } from "@/components/shared/shelf-card";
@@ -37,10 +38,13 @@ export function ShelfCarousel({ shelf, action }: Props) {
       el.style.setProperty("--fade-l", alphaL.toFixed(3));
       el.style.setProperty("--fade-r", alphaR.toFixed(3));
     };
-    updateFade();
-    el.addEventListener("scroll", updateFade, { passive: true });
+    // En la web (diseño Spotify) no hay máscara: se evita leer medidas en cada scroll.
     const ro = new ResizeObserver(updateFade);
-    ro.observe(el);
+    if (!IS_WEB) {
+      updateFade();
+      el.addEventListener("scroll", updateFade, { passive: true });
+      ro.observe(el);
+    }
 
     // Drag-to-scroll. Only kick in after a small threshold so plain clicks
     // still navigate into cards.
