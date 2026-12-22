@@ -72,4 +72,4 @@ Rutas: `GET/POST /admin/config`, `GET /admin/messages`, `GET/POST/DELETE /admin/
 
 ## Alternativa gratuita cuando YouTube bloquea al servidor (Piped)
 
-Si yt-dlp falla, el servidor pide el audio a servidores públicos de Piped (`server/fallback.mjs`), que tienen otras IP. Es gratis y no necesita ningún aparato en casa, pero es frágil: YouTube también bloquea muchas de esas instancias. Variables opcionales en `.env`: `FALLBACK_PIPED=0` (desactivar) y `PIPED_INSTANCES=https://a,https://b` (lista propia). Su estado aparece en el panel → Estado.
+Si yt-dlp falla, el servidor pide el audio a servidores públicos de Piped (`server/fallback.mjs`), que tienen otras IP. Es gratis y no necesita ningún aparato en casa, pero es frágil: YouTube también bloquea muchas de esas instancias. Variables opcionales en `.env`: `FALLBACK_PIPED=1` (activar; viene desactivada porque hoy todas las instancias públicas fallan y solo añade espera) y `PIPED_INSTANCES=https://a,https://b` (lista propia). Su estado aparece en el panel → Estado.

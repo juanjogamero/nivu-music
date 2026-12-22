@@ -55,7 +55,7 @@ async function liveInstances() {
   return listCache.v;
 }
 
-export const enabled = (env) => env.FALLBACK_PIPED !== "0";
+export const enabled = (env) => env.FALLBACK_PIPED === "1";
 
 function pick(streams, quality) {
   const a = streams
