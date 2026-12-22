@@ -9,6 +9,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import {
   HealthTab,
+  PulseTab,
   LogsTab,
   MessagesTab,
   SettingsTab,
@@ -188,6 +189,7 @@ type Tab =
   | "people"
   | "messages"
   | "health"
+  | "pulse"
   | "logs"
   | "settings"
   | "activity"
@@ -316,6 +318,7 @@ function Panel({ onExit }: { onExit: () => void }) {
   const tabs: [Tab, string][] = [
     ["people", "Personas"],
     ["messages", "Mensajes"],
+    ["pulse", "Latidos"],
     ["health", "Estado"],
     ["logs", "Registros"],
     ["settings", "Ajustes"],
@@ -515,6 +518,7 @@ function Panel({ onExit }: { onExit: () => void }) {
             onUnread={setUnreadMsgs}
           />
         )}
+        {tab === "pulse" && <PulseTab onError={onError} />}
         {tab === "health" && <HealthTab onError={onError} />}
         {tab === "logs" && <LogsTab onError={onError} />}
         {tab === "settings" && <SettingsTab onError={onError} />}

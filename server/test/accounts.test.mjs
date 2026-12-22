@@ -771,6 +771,9 @@ test("salud y operaciones del servidor", async () => {
     ),
   );
   assert.equal(typeof h.yt.ok, "number");
+  const m = await (await adm("/admin/metrics", { session: s })).json();
+  assert.ok(Array.isArray(m.samples) && m.cores > 0);
+  assert.equal((await adm("/admin/metrics")).status, 401);
   assert.equal((await adm("/admin/health")).status, 401);
   const r = await (
     await adm("/admin/ops/reset-blocks", { method: "POST", session: s })

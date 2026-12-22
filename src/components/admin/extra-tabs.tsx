@@ -21,6 +21,7 @@ import {
   adminConversations,
   adminHealth,
   adminLogs,
+  adminMetrics,
   adminOp,
   adminSaveConfig,
   adminSend,
@@ -684,6 +685,189 @@ export function SettingsTab({ onError }: { onError: OnError }) {
           </button>
         </div>
       </section>
+    </div>
+  );
+}
+
+/* ---------- Latidos ---------- */
+function Spark({
+  values,
+  max,
+  warn,
+  bad,
+}: {
+  values: number[];
+  max: number;
+  warn: number;
+  bad: number;
+}) {
+  const W = 300;
+  const H = 56;
+  const n = Math.max(values.length, 2);
+  const top = Math.max(max, ...values, 1);
+  const pts = values.map(
+    (v, i) =>
+      `${((i / (n - 1)) * W).toFixed(1)},${(H - 2 - (v / top) * (H - 6)).toFixed(1)}`,
+  );
+  const last = values[values.length - 1] ?? 0;
+  const cls = last >= bad ? "is-bad" : last >= warn ? "is-warn" : "";
+  return (
+    <svg
+      aria-hidden
+      className={"adm-spark " + cls}
+      preserveAspectRatio="none"
+      viewBox={`0 0 ${W} ${H}`}
+    >
+      {pts.length > 1 && (
+        <>
+          <polyline
+            className="adm-spark-fill"
+            points={`0,${H} ${pts.join(" ")} ${W},${H}`}
+          />
+          <polyline className="adm-spark-line" points={pts.join(" ")} />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function Beat({
+  label,
+  value,
+  sub,
+  values,
+  max,
+  warn,
+  bad,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  values: number[];
+  max: number;
+  warn: number;
+  bad: number;
+}) {
+  return (
+    <div className="adm-card adm-beat">
+      <span>{label}</span>
+      <b>{value}</b>
+      <Spark bad={bad} max={max} values={values} warn={warn} />
+      <small>{sub}</small>
+    </div>
+  );
+}
+
+export function PulseTab({ onError }: { onError: OnError }) {
+  const [m, setM] = useState<Awaited<ReturnType<typeof adminMetrics>> | null>(
+    null,
+  );
+  useEffect(() => {
+    const go = () => adminMetrics().then(setM).catch(onError);
+    void go();
+    const t = setInterval(() => void go(), 5_000);
+    return () => clearInterval(t);
+  }, [onError]);
+
+  if (!m) return <Loader2Icon className="adm-spin adm-loading" />;
+  const s = m.samples;
+  if (s.length < 2)
+    return (
+      <p className="adm-muted">
+        Recogiendo datos… en unos segundos aparecerán las gráficas. Si no
+        aparecen, el servidor no está actualizado.
+      </p>
+    );
+  const last = s[s.length - 1];
+  const perMin = (x: number) => Math.round((x * 60_000) / m.every);
+  const reqMin = s.map((x) => perMin(x.req));
+  const errTotal = s.slice(-12).reduce((a, x) => a + x.err, 0);
+  const reqTotal = s.slice(-12).reduce((a, x) => a + x.req, 0);
+  const loadPerCore = last.load / m.cores;
+  const level =
+    last.cpu >= 90 || last.lag >= 500 || loadPerCore >= 1.5
+      ? "bad"
+      : last.cpu >= 70 || last.lag >= 150 || loadPerCore >= 1 || errTotal > 0
+        ? "warn"
+        : "ok";
+  const msg = {
+    ok: "El servidor va holgado.",
+    warn: "El servidor está algo cargado o ha dado algún error reciente.",
+    bad: "El servidor está saturado.",
+  }[level];
+  const stale = Date.now() - last.t > 30_000;
+
+  return (
+    <div>
+      <div className={"adm-pulse is-" + (stale ? "bad" : level)}>
+        <i className="adm-heart" />
+        <div>
+          <b>{stale ? "Sin latidos recientes" : msg}</b>
+          <p>
+            Últimos {Math.round((s.length * m.every) / 60_000)} min · último
+            latido {ago(last.t)} ·{" "}
+            {errTotal > 0
+              ? `${errTotal} ${errTotal === 1 ? "error" : "errores"} de ${reqTotal} peticiones en el último minuto`
+              : `${reqTotal} peticiones en el último minuto, sin errores`}
+          </p>
+        </div>
+      </div>
+      <div className="adm-srv adm-beats">
+        <Beat
+          bad={90}
+          label="Procesador"
+          max={100}
+          sub={`${m.cores} ${m.cores === 1 ? "núcleo" : "núcleos"} · carga ${last.load}`}
+          value={`${last.cpu}%`}
+          values={s.map((x) => x.cpu)}
+          warn={70}
+        />
+        <Beat
+          bad={92}
+          label="Memoria"
+          max={100}
+          sub={`el servidor usa ${(last.rss / 1048576).toFixed(0)} MB`}
+          value={`${last.mem}%`}
+          values={s.map((x) => x.mem)}
+          warn={80}
+        />
+        <Beat
+          bad={500}
+          label="Reacción del servidor"
+          max={200}
+          sub="retraso interno; si sube, va saturado"
+          value={`${last.lag} ms`}
+          values={s.map((x) => x.lag)}
+          warn={150}
+        />
+        <Beat
+          bad={5000}
+          label="Tiempo de respuesta"
+          max={1000}
+          sub="el 95 % de las peticiones tarda menos"
+          value={`${last.p95} ms`}
+          values={s.map((x) => x.p95)}
+          warn={2000}
+        />
+        <Beat
+          bad={1e9}
+          label="Peticiones por minuto"
+          max={30}
+          sub="lo que piden las apps"
+          value={String(perMin(last.req))}
+          values={reqMin}
+          warn={1e9}
+        />
+        <Beat
+          bad={1e9}
+          label="Descargas de YouTube"
+          max={4}
+          sub={`${last.waiting} en espera · ${last.queue} precargas en cola`}
+          value={`${last.active} activas`}
+          values={s.map((x) => x.active + x.waiting)}
+          warn={5}
+        />
+      </div>
     </div>
   );
 }

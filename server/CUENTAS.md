@@ -67,3 +67,5 @@ Pestañas nuevas de `/admin` (requieren el servidor actualizado):
 - **Ajustes**: registro abierto/cerrado, límite de cuentas (1–500), modo mantenimiento con mensaje (bloquea acceso y reproducción; el panel sigue funcionando) y anuncio en la app (cada persona puede cerrarlo; si cambia el texto reaparece).
 
 Rutas: `GET/POST /admin/config`, `GET /admin/messages`, `GET/POST/DELETE /admin/messages/<id>`, `POST /admin/messages/all`, `GET /admin/logs`, `GET /admin/health`, `POST /admin/ops/(probe-youtube|clear-cache|reset-blocks)`. App: `GET /app/config` (público), `GET/POST /me/<sesión>/inbox`.
+
+**Latidos** (pestaña del panel): una muestra cada 5 s durante 30 min (módulo `server/metrics.mjs`, `GET /admin/metrics`) con CPU, memoria, reacción del servidor (retraso del bucle de eventos), tiempo de respuesta (p95), peticiones por minuto y descargas de YouTube activas/en espera. El corazón y las gráficas pasan a ámbar o rojo si el servidor va justo o saturado.

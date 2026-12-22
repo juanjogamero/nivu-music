@@ -300,3 +300,23 @@ export const adminBroadcast = (body: string) =>
 
 export const adminClearThread = (id: string) =>
   call<{ deleted: string }>(`/admin/messages/${id}`, { method: "DELETE" });
+
+export type AdminSample = {
+  t: number;
+  cpu: number;
+  load: number;
+  mem: number;
+  rss: number;
+  lag: number;
+  req: number;
+  err: number;
+  p95: number;
+  active: number;
+  waiting: number;
+  queue: number;
+};
+
+export const adminMetrics = () =>
+  call<{ every: number; cores: number; samples: AdminSample[]; now: number }>(
+    "/admin/metrics",
+  );

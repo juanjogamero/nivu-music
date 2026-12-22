@@ -34,6 +34,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createAccounts } from "./accounts.mjs";
+import { hit, startMetrics, getMetrics } from "./metrics.mjs";
 import { installLog, addSecret, getLogs, redact } from "./serverlog.mjs";
 import os from "node:os";
 import net from "node:net";
@@ -1040,7 +1041,14 @@ const accounts = await createAccounts({
   dataDir: DATA_DIR,
   accessPassword: ACCESS_PASSWORD,
   adminPassword: env.ADMIN_PASSWORD || ACCESS_PASSWORD,
-  ops: { health, probeYoutube, clearCache, resetBlocks, logs: getLogs },
+  ops: {
+    health,
+    probeYoutube,
+    clearCache,
+    resetBlocks,
+    logs: getLogs,
+    metrics: getMetrics,
+  },
   info: async () => {
     const c = await cacheStats();
     return {
@@ -1057,6 +1065,11 @@ const accounts = await createAccounts({
 });
 
 const server = http.createServer(async (req, res) => {
+  const t0 = Date.now();
+  res.on("finish", () => {
+    if (!(req.url || "").startsWith("/admin"))
+      hit(res.statusCode, Date.now() - t0);
+  });
   const cors = corsHeaders(req);
   const text = (code, body) => {
     res.writeHead(code, {
@@ -1238,6 +1251,11 @@ async function pruneCache() {
 }
 setInterval(pruneCache, 5 * 60_000).unref();
 
+startMetrics(() => ({
+  active,
+  waiting: waiting.length,
+  queue: prefetchQueue.length,
+}));
 server.listen(PORT, () =>
   console.log(`NIVU stream server en :${PORT} (caché ${CACHE_DIR})`),
 );

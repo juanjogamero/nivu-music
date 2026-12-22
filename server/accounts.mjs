@@ -33,6 +33,7 @@
  *   POST   /admin/config               { registration?, maintenance?, announcement?, maxAccounts? }
  *   GET    /admin/messages             -> conversaciones; GET/POST/DELETE /admin/messages/<id>; POST /admin/messages/all
  *   GET    /admin/logs                 -> últimas líneas del registro del servidor
+ *   GET    /admin/metrics              -> latidos: serie de CPU, memoria, peticiones, latencia, descargas
  *   GET    /admin/health               -> comprobaciones de salud (YouTube, yt-dlp, APIs, disco…)
  *   POST   /admin/ops/<probe-youtube|clear-cache|reset-blocks>
  *
@@ -727,6 +728,11 @@ export async function createAccounts({
               })
             : [],
         });
+        return true;
+      }
+      if (req.method === "GET" && p === "/admin/metrics") {
+        if (!ops?.metrics) return (text(404, "no encontrado"), true);
+        json(200, ops.metrics());
         return true;
       }
       if (req.method === "GET" && p === "/admin/health") {
