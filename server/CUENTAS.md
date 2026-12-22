@@ -40,3 +40,8 @@ docker run --rm -v server_nivu-data:/data -v "$PWD":/backup alpine tar czf /back
 ```
 
 (El nombre del volumen puede llevar otro prefijo: mira `docker volume ls`).
+
+
+## Registro abierto
+
+Cualquiera puede crear cuenta (Google o correo y contraseña) sin código. Frenos: 5 altas por hora y por IP, y un máximo de `MAX_ACCOUNTS` cuentas (50 por defecto). Para cerrar el registro y exigir de nuevo el código de acceso, pon `REQUIRE_CODE=1` en el `.env` del VPS y `docker compose up -d`.

@@ -12,8 +12,6 @@ import {
   type Account,
 } from "@/lib/account";
 import { setActiveUid } from "@/lib/active-user";
-import { PROFILES, profileUid } from "@/lib/guest";
-import { importLocalProfile, localProfileSize } from "@/lib/web-backend";
 
 type GoogleId = {
   accounts: {
@@ -55,33 +53,19 @@ export function AuthScreen() {
   const [googleId, setGoogleId] = useState("");
   /** Credencial de Google a la espera del código de acceso (cuenta nueva). */
   const [pendingGoogle, setPendingGoogle] = useState<string | null>(null);
-  const [importFrom, setImportFrom] = useState("");
-  const [profiles, setProfiles] = useState<{ name: string; songs: number }[]>(
-    [],
-  );
+  /** El servidor pide código de acceso para registrarse (solo si el administrador lo activa). */
+  const [needsCode, setNeedsCode] = useState(false);
   const googleBtn = useRef<HTMLDivElement>(null);
-  const importRef = useRef(importFrom);
-  importRef.current = importFrom;
 
   useEffect(() => {
-    void fetchAuthConfig().then((c) => setGoogleId(c.google));
-    void Promise.all(
-      PROFILES.map(async (p) => ({
-        name: p,
-        songs: await localProfileSize(profileUid(p)),
-      })),
-    ).then((list) => {
-      const withData = list.filter((p) => p.songs > 0);
-      setProfiles(withData);
-      if (withData.length === 1) setImportFrom(withData[0].name);
+    void fetchAuthConfig().then((c) => {
+      setGoogleId(c.google);
+      setNeedsCode(!!c.code);
     });
   }, []);
 
-  const done = async (acc: Account) => {
-    // Si había un perfil local en este dispositivo, sus canciones pasan a la cuenta.
+  const done = (acc: Account) => {
     setActiveUid(accountUid(acc));
-    const from = importRef.current;
-    if (from) await importLocalProfile(profileUid(from)).catch(() => 0);
   };
 
   const fail = (e: unknown) =>
@@ -91,7 +75,7 @@ export function AuthScreen() {
     setLoading(true);
     setError(null);
     try {
-      await done(await loginWithGoogle(credential, withCode));
+      done(await loginWithGoogle(credential, withCode));
     } catch (e) {
       if (e instanceof AccessError && /código de acceso/i.test(e.message)) {
         setPendingGoogle(credential);
@@ -142,7 +126,7 @@ export function AuthScreen() {
         mode === "login"
           ? await loginAccount({ email, password })
           : await registerAccount({ name, email, password, code });
-      await done(acc);
+      done(acc);
     } catch (e) {
       fail(e);
       setPassword("");
@@ -220,7 +204,7 @@ export function AuthScreen() {
                 <small className="text-t7">Mínimo 8 caracteres.</small>
               )}
             </label>
-            {register && (
+            {register && needsCode && (
               <label className="flex flex-col gap-1 text-sm">
                 Código de acceso
                 <input
@@ -237,24 +221,6 @@ export function AuthScreen() {
               </label>
             )}
           </>
-        )}
-
-        {profiles.length > 0 && (
-          <label className="flex flex-col gap-1 text-sm">
-            Traer lo que ya tenías en este dispositivo
-            <select
-              className={input}
-              value={importFrom}
-              onChange={(e) => setImportFrom(e.target.value)}
-            >
-              <option value="">No traer nada</option>
-              {profiles.map((p) => (
-                <option key={p.name} value={p.name}>
-                  Perfil {p.name} ({p.songs} canciones)
-                </option>
-              ))}
-            </select>
-          </label>
         )}
 
         {error && (

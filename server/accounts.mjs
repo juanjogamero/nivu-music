@@ -17,8 +17,8 @@
  *   GET  /me/<sesión>/party/<código>  -> { rev, state, members, now }
  *   POST /me/<sesión>/party/<código>  { state }              (publica lo que suena)
  *
- * Registrarse exige el «código de acceso» (ACCESS_PASSWORD): así solo entra quien
- * tú invites y nadie ajeno gasta tu servidor.
+ * El registro es abierto (con freno por IP y límite de cuentas, MAX_ACCOUNTS). Si quieres
+ * cerrarlo, pon REQUIRE_CODE=1: entonces hace falta el «código de acceso» (ACCESS_PASSWORD).
  */
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -49,6 +49,7 @@ export async function createAccounts({
   token,
   dataDir,
   accessPassword,
+  requireCode,
   googleClientId,
   sessionDays,
   safeEqual,
@@ -99,10 +100,28 @@ export async function createAccounts({
 
   const newUid = () => randomBytes(12).toString("base64url").slice(0, 16);
   const publicUser = (u) => ({ uid: u.id, name: u.name, email: u.email });
+  // Registro abierto salvo que se active REQUIRE_CODE=1 (entonces hace falta ACCESS_PASSWORD).
+  const needCode = !!requireCode && !!accessPassword;
   const codeOk = (code) =>
-    !!accessPassword &&
-    typeof code === "string" &&
-    safeEqual(sha256(code.slice(0, 200)), sha256(accessPassword));
+    !needCode ||
+    (typeof code === "string" &&
+      safeEqual(sha256(code.slice(0, 200)), sha256(accessPassword)));
+  // Freno al alta masiva: pocas cuentas nuevas por hora y por IP, y un máximo total.
+  const regs = new Map();
+  const regLimited = (ip) => {
+    const now = Date.now();
+    const r = regs.get(ip);
+    if (!r || now - r.start > 3600_000) {
+      regs.set(ip, { start: now, n: 1 });
+      return false;
+    }
+    return ++r.n > 5;
+  };
+  setInterval(() => {
+    const now = Date.now();
+    for (const [ip, r] of regs) if (now - r.start > 3600_000) regs.delete(ip);
+  }, 600_000).unref();
+  const MAX_USERS = Number(process.env.MAX_ACCOUNTS || 50);
 
   async function hashPassword(pw) {
     const salt = randomBytes(16);
@@ -151,7 +170,11 @@ export async function createAccounts({
     const p = url.pathname;
 
     if (req.method === "GET" && p === "/auth/config") {
-      json(200, { google: googleClientId || "", register: !!accessPassword });
+      json(200, {
+        google: googleClientId || "",
+        register: true,
+        code: needCode,
+      });
       return true;
     }
 
@@ -177,6 +200,11 @@ export async function createAccounts({
           typeof body.password === "string" ? body.password.slice(0, 200) : "";
         if (!codeOk(body.code))
           return (await fail(403, "código de acceso incorrecto"), true);
+        if (regLimited(ip))
+          return (
+            text(429, "demasiados registros desde aquí, prueba más tarde"),
+            true
+          );
         if (!name) return (text(400, "escribe tu nombre"), true);
         if (!EMAIL_RE.test(email)) return (text(400, "correo no válido"), true);
         if (pw.length < 8)
@@ -186,7 +214,7 @@ export async function createAccounts({
           );
         if (byEmail.has(email))
           return (text(409, "ese correo ya tiene cuenta"), true);
-        if (Object.keys(db.users).length >= 50)
+        if (Object.keys(db.users).length >= MAX_USERS)
           return (text(403, "límite de cuentas alcanzado"), true);
         const u = {
           id: newUid(),
@@ -251,7 +279,7 @@ export async function createAccounts({
       if (!u) {
         if (!codeOk(body.code))
           return (text(403, "necesita código de acceso"), true);
-        if (Object.keys(db.users).length >= 50)
+        if (Object.keys(db.users).length >= MAX_USERS)
           return (text(403, "límite de cuentas alcanzado"), true);
         u = {
           id: newUid(),

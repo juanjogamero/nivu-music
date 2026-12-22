@@ -59,6 +59,8 @@ services:
       ACCESS_PASSWORD: ${ACCESS_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       DATA_DIR: /data
+      REQUIRE_CODE: ${REQUIRE_CODE:-}
+      MAX_ACCOUNTS: ${MAX_ACCOUNTS:-50}
       SESSION_DAYS: ${SESSION_DAYS:-90}
       YTDLP_EXTRA_ARGS: ${YTDLP_EXTRA_ARGS:---js-runtimes node --extractor-args youtubepot-bgutilhttp:base_url=http://bgutil:4416 --proxy ${YTDLP_PROXY:-socks5://warp:1080}}
       CACHE_MAX_MB: ${CACHE_MAX_MB:-6144}

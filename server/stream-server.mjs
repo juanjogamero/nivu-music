@@ -548,6 +548,7 @@ const accounts = await createAccounts({
   token: TOKEN,
   dataDir: DATA_DIR,
   accessPassword: ACCESS_PASSWORD,
+  requireCode: env.REQUIRE_CODE === "1",
   googleClientId: GOOGLE_CLIENT_ID,
   sessionDays: SESSION_DAYS,
   safeEqual,

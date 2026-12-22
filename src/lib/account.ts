@@ -142,10 +142,16 @@ export function logoutAccount(): void {
 export async function fetchAuthConfig(): Promise<{
   google: string;
   register: boolean;
+  code?: boolean;
 }> {
   try {
     const r = await fetch(`${AUDIO_ORIGIN}/auth/config`);
-    if (r.ok) return (await r.json()) as { google: string; register: boolean };
+    if (r.ok)
+      return (await r.json()) as {
+        google: string;
+        register: boolean;
+        code?: boolean;
+      };
   } catch {
     /* sin conexión */
   }

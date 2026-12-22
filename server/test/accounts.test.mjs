@@ -60,22 +60,20 @@ const post = (p, body, ip = `10.0.0.${++n}`, method = "POST") =>
     headers: { "Content-Type": "application/json", "X-Real-IP": ip },
     body: JSON.stringify(body),
   });
-const reg = (email, extra = {}) =>
-  post("/auth/register", {
-    name: "Juanjo",
-    email,
-    password: "una-clave-larga",
-    code: CODE,
-    ...extra,
-  });
+const reg = (email, extra = {}, ip) =>
+  post(
+    "/auth/register",
+    { name: "Juanjo", email, password: "una-clave-larga", ...extra },
+    ip,
+  );
 
 test("config pública", async () => {
   const j = await (await fetch(`${BASE}/auth/config`)).json();
   assert.equal(j.google, "cliente-de-prueba.apps.googleusercontent.com");
+  assert.equal(j.code, false);
 });
 
-test("registro exige código y datos válidos", async () => {
-  assert.equal((await reg("a@b.es", { code: "mal" })).status, 403);
+test("registro abierto (sin código) y datos válidos", async () => {
   assert.equal((await reg("no-es-correo")).status, 400);
   assert.equal((await reg("b@b.es", { password: "corta" })).status, 400);
   assert.equal((await reg("c@b.es", { name: "" })).status, 400);
@@ -187,4 +185,11 @@ test("calidades: cada una tiene su propia copia y su formato", async () => {
   assert.match(normal, /abr<=96/);
   assert.notEqual(low, high);
   assert.equal(await get("raro"), high); // calidad desconocida = la de siempre
+});
+
+test("freno al alta masiva: 5 registros por hora y por IP", async () => {
+  const ip = "55.55.55.55";
+  for (let i = 0; i < 5; i++)
+    assert.equal((await reg(`masa${i}@b.es`, {}, ip)).status, 200);
+  assert.equal((await reg("masa5@b.es", {}, ip)).status, 429);
 });
