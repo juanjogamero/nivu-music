@@ -43,12 +43,22 @@ jobs:
           cache: pnpm
       - if: steps.creds.outputs.ok == 'true'
         run: pnpm install --frozen-lockfile
+      - name: Publicar Worker de listas colaborativas
+        if: steps.creds.outputs.ok == 'true'
+        # Si el token no tiene permiso para Workers/KV, avisa pero no impide publicar la web.
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bash worker/deploy-collab.sh || echo "::warning::No se pudo publicar nivu-collab (revisa los permisos del token: Workers Scripts y Workers KV Storage)."
       - name: Compilar
         if: steps.creds.outputs.ok == 'true'
         env:
           # URLs públicas (no son secretos): servidor de audio y proxy del catálogo.
           VITE_AUDIO_ORIGIN: https://audio.unespacio.es
           VITE_CATALOG_PROXY_URL: https://nivu-catalog-proxy.juanjogamero.workers.dev
+          VITE_COLLAB_URL: https://nivu-collab.juanjogamero.workers.dev
         run: pnpm run build
       - name: Publicar en Cloudflare Pages
         if: steps.creds.outputs.ok == 'true'

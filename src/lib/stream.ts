@@ -1,5 +1,6 @@
 import { getAccessSession } from "@/lib/access";
 import { AUDIO_ORIGIN, invoke, isTauri, STREAM_BASE_URL } from "@/lib/platform";
+import { getOfflineUrl } from "@/lib/offline-store";
 
 /**
  * The Rust side runs a tiny axum server on a random localhost port that
@@ -49,6 +50,9 @@ export function getStreamBaseUrl(): Promise<string> {
 }
 
 export async function streamUrlFor(videoId: string): Promise<string> {
+  // Si la canción está descargada en este dispositivo, se reproduce desde ahí.
+  const local = await getOfflineUrl(videoId);
+  if (local) return local;
   const base = await getStreamBaseUrl();
   return `${base}/stream/${encodeURIComponent(videoId)}?ephemeral=1`;
 }

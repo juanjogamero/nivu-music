@@ -1,0 +1,10 @@
+name = "nivu-collab"
+main = "collab.js"
+compatibility_date = "2026-01-01"
+
+# Almacén clave-valor gratuito. El id lo rellena el flujo de despliegue
+# (.github/workflows/deploy-web.yml) la primera vez; también puedes crearlo a
+# mano con:  npx wrangler kv namespace create LISTS
+[[kv_namespaces]]
+binding = "LISTS"
+id = "REEMPLAZAR_POR_ID_KV"

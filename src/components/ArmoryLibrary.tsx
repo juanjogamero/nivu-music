@@ -20,6 +20,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { SHARE_MAX_SONGS, shareUrl } from "@/lib/share-playlist";
+import { DownloadListButton } from "@/components/spotify/sp-download";
+import { CollabListButton } from "@/components/spotify/sp-collab";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -556,6 +558,23 @@ function PlaylistDetail({
   const deleteAction = useMemo(
     () => (
       <>
+        <CollabListButton
+          playlistId={playlist.id}
+          name={playlist.name}
+          songs={playlist.songs.map((s) => ({
+            id: s.id,
+            title: s.title,
+            artist: s.artistName ?? "",
+          }))}
+        />
+        <DownloadListButton
+          label={playlist.name}
+          tracks={playlist.songs.map((s) => ({
+            id: s.id,
+            title: s.title,
+            artist: s.artistName ?? "",
+          }))}
+        />
         <Button
           onClick={() => void share()}
           variant="ghost"

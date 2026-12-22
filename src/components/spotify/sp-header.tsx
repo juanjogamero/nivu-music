@@ -4,6 +4,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  ArrowDownToLine,
+  UsersRound,
   BarChart3,
   History,
   Home,
@@ -37,6 +39,8 @@ const TAB_TITLES: Record<string, string> = {
   "/new-releases": "Novedades",
   "/dj": "Mini DJ",
   "/stats": "Tu resumen",
+  "/downloads": "Descargas",
+  "/collab": "Listas colaborativas",
   "/charts": "Listas",
   "/moods": "Géneros y estados de ánimo",
 };
@@ -136,6 +140,26 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
               }}
             >
               <BarChart3 /> Tu resumen
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void router.navigate({ to: "/downloads" });
+              }}
+            >
+              <ArrowDownToLine /> Descargas
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                void router.navigate({ to: "/collab", search: { id: undefined } });
+              }}
+            >
+              <UsersRound /> Listas colaborativas
             </button>
             <button
               type="button"

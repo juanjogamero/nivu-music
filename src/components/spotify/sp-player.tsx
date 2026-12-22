@@ -17,6 +17,7 @@ import { useShallow } from "zustand/react/shallow";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { SpSleep } from "@/components/spotify/sp-sleep";
 import { SpAudio } from "@/components/spotify/sp-audio";
+import { SpDownloadButton } from "@/components/spotify/sp-download";
 import { SpLyricsButton } from "@/components/spotify/sp-lyrics";
 import { SpHeat } from "@/components/spotify/sp-heat";
 import { Thumbnail } from "@/components/shared/thumbnail";
@@ -261,6 +262,7 @@ function PlayerBar({ track }: { track: QueueTrack }) {
         </div>
         <div className="sp-tools">
           <SpLyricsButton />
+          <SpDownloadButton track={track} />
           <QueuePopover />
           <PlayerMoreMenu track={track} />
           <SpAudio />

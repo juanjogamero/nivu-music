@@ -27,3 +27,20 @@ npx wrangler pages deploy dist --project-name nivu-music
 
 (Cloudflare Pages sirve la web desde la raíz del dominio, como necesita la
 instalación como app. `public/_redirects` ya contiene la regla para las rutas.)
+
+## Listas colaborativas (`collab.js`)
+
+Segundo Worker, independiente del proxy: guarda listas que cualquiera con el
+enlace puede ver y a las que puede añadir canciones; solo quien las creó (clave
+guardada en su navegador) puede quitar canciones, renombrarlas o borrarlas.
+Usa un almacén KV gratuito.
+
+El flujo de despliegue de la web lo publica solo (`worker/deploy-collab.sh`) si
+el token de Cloudflare tiene permisos de **Workers Scripts: Edit** y
+**Workers KV Storage: Edit**. A mano:
+
+```bash
+cd worker && bash deploy-collab.sh   # con CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID
+```
+
+La web lo usa a través de `VITE_COLLAB_URL` (ya fijada en el workflow).

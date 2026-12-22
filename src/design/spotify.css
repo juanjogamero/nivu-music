@@ -1635,7 +1635,7 @@
     display: none;
   }
 
-  .sp-main[data-path="/stats"] .sp-stats > h1 {
+  .sp-main:is([data-path="/stats"], [data-path="/downloads"], [data-path="/collab"]) .sp-stats > h1 {
     display: none;
   }
 
@@ -2762,6 +2762,116 @@
 .sp-stats-cal i[data-l="2"] { background: rgba(30, 215, 96, 0.5); }
 .sp-stats-cal i[data-l="3"] { background: rgba(30, 215, 96, 0.75); }
 .sp-stats-cal i[data-l="4"] { background: var(--sp-accent); }
+
+/* ===== Descargas ===== */
+@keyframes sp-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sp-spin {
+  animation: sp-rot 0.9s linear infinite;
+}
+.sp-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.sp-dl-btn.is-on {
+  color: var(--sp-accent);
+}
+.sp-dl-btn svg {
+  width: 26px;
+  height: 26px;
+}
+.sp-dl-btn small {
+  font-size: 12px;
+  color: var(--sp-sub);
+}
+.sp-dl-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-dl-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sp-dl-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-dl-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.sp-dl-row img {
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.sp-dl-row span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-dl-row b,
+.sp-dl-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-dl-row small,
+.sp-dl-row em {
+  color: var(--sp-sub);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.sp-collab-input {
+  width: 100%;
+  max-width: 480px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--sp-elev);
+  color: #fff;
+  font-size: 15px;
+  outline: 0;
+}
+.sp-collab-input:focus {
+  border-color: #fff;
+}
+.sp-stats .sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sp-stats .sp-chip svg {
+  width: 16px;
+  height: 16px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sp *,
