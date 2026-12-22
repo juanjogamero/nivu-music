@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { SpHeader, SpMobileTop } from "@/components/spotify/sp-header";
 import { SpLibrary } from "@/components/spotify/sp-library";
 import { SpPlayer } from "@/components/spotify/sp-player";
-import { SpLyrics } from "@/components/spotify/sp-lyrics";
+import { SpEqDialog } from "@/components/spotify/sp-eq";
 import { SpBottomNav } from "@/components/spotify/sp-bottom-nav";
 import { SpHero } from "@/components/spotify/sp-hero";
 import { useEntityHeaderStore } from "@/lib/store/entity-header";
@@ -28,7 +28,7 @@ export function SpLayout({
       </aside>
       <div className="sp-content">{children}</div>
       <SpPlayer />
-      <SpLyrics />
+      <SpEqDialog />
       <SpBottomNav />
     </div>
   );

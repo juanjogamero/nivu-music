@@ -1,104 +1,67 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Mic2 } from "lucide-react";
+import { Mic2 } from "lucide-react";
 import { SpIcon } from "@/components/spotify/sp-bits";
 import { activeLine, fetchLyrics } from "@/lib/lyrics";
-import { useLyricsUi } from "@/lib/store/lyrics-ui";
-import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
+import { openFullscreen } from "@/lib/store/fullscreen";
+import { useNpUi } from "@/lib/store/np-ui";
+import { usePlaybackStore, type QueueTrack } from "@/lib/store/playback";
 
-/** Botón «Letra» para las barras del reproductor. */
+/** Botón «Letra» de la barra del reproductor: abre «Reproduciendo» en la pestaña de letra. */
 export function SpLyricsButton() {
-  const open = useLyricsUi((s) => s.open);
-  const setOpen = useLyricsUi((s) => s.setOpen);
   return (
     <SpIcon
       title="Letra"
-      on={open}
-      className="has-dot"
-      onClick={() => setOpen(!open)}
+      onClick={() => {
+        useNpUi.getState().setTab("lyrics");
+        openFullscreen();
+      }}
     >
       <Mic2 />
     </SpIcon>
   );
 }
 
-/** Letra a pantalla completa; la línea que suena va resaltada y al tocar una se salta a ella. */
-export function SpLyrics() {
-  const open = useLyricsUi((s) => s.open);
-  const setOpen = useLyricsUi((s) => s.setOpen);
-  const track = usePlaybackStore(currentTrack);
+/** Letra de la canción: la línea que suena va resaltada y al tocar una se salta a ella. */
+export function LyricsPanel({ track }: { track: QueueTrack }) {
   const position = usePlaybackStore((s) => s.position);
   const seek = usePlaybackStore((s) => s.seek);
-
   const { data, isLoading } = useQuery({
-    queryKey: ["lyrics", track?.videoId],
-    queryFn: () => fetchLyrics(track!),
-    enabled: open && !!track,
+    queryKey: ["lyrics", track.videoId],
+    queryFn: () => fetchLyrics(track),
     staleTime: Infinity,
     retry: false,
   });
-
   const idx = useMemo(
     () => (data?.synced ? activeLine(data.lines, position) : -1),
     [data, position],
   );
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open || idx < 0) return;
+    if (idx < 0) return;
     const el = listRef.current?.children[idx] as HTMLElement | undefined;
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [idx, open]);
+  }, [idx]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, setOpen]);
-
-  if (!open || !track) return null;
+  if (isLoading) return <p className="nv-empty">Buscando la letra…</p>;
+  if (!data) return <p className="nv-empty">No hemos encontrado la letra de esta canción.</p>;
   return (
-    <div
-      className="sp-lyrics"
-      role="dialog"
-      aria-label={`Letra de ${track.title}`}
-    >
-      <div className="sp-lyrics-top">
-        <SpIcon title="Cerrar letra" onClick={() => setOpen(false)}>
-          <ChevronDown />
-        </SpIcon>
-        <span>
-          <b>{track.title}</b>
-          <small>
-            {track.artists?.map((a) => a.name).join(", ") || track.subtitle}
-          </small>
-        </span>
+    <>
+      <div className="nv-lyrics" ref={listRef}>
+        {data.lines.map((l, i) => (
+          <p
+            key={i}
+            className={
+              (data.synced ? "is-sync " : "") +
+              (i === idx ? "is-now " : i < idx ? "is-past " : "")
+            }
+            onClick={() => l.time !== null && seek(l.time)}
+          >
+            {l.text || "♪"}
+          </p>
+        ))}
       </div>
-      {isLoading ? (
-        <p className="sp-lyrics-msg">Buscando la letra…</p>
-      ) : !data ? (
-        <p className="sp-lyrics-msg">
-          No hemos encontrado la letra de esta canción.
-        </p>
-      ) : (
-        <div className="sp-lyrics-body" ref={listRef}>
-          {data.lines.map((l, i) => (
-            <p
-              key={i}
-              className={
-                (data.synced ? "is-sync " : "") +
-                (i === idx ? "is-now " : i < idx ? "is-past " : "")
-              }
-              onClick={() => l.time !== null && seek(l.time)}
-            >
-              {l.text || "♪"}
-            </p>
-          ))}
-        </div>
-      )}
-      {data && !data.synced && (
-        <small className="sp-lyrics-note">Letra sin sincronizar</small>
-      )}
-    </div>
+      {!data.synced && <small className="nv-note">Letra sin sincronizar</small>}
+    </>
   );
 }

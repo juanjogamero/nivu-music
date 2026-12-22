@@ -238,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <SpScroller mainRef={mainRef}>{children}</SpScroller>
               </div>
             </SpLayout>
-            {isMobile ? <SpNowPlaying /> : <FullscreenPlayer />}
+            <SpNowPlaying />
             {YOUTUBE_FALLBACK && <YoutubePlayerPanel />}
             <SettingsDialog />
             <WhatsNewDialog />

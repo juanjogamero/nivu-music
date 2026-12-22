@@ -1,23 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import {
   ChevronDown,
   Heart,
   ListMusic,
+  Mic2,
   Repeat,
   Repeat1,
   Shuffle,
   SkipBack,
   SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { ArtistLinks } from "@/components/shared/artist-links";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { LyricsPanel } from "@/components/spotify/sp-lyrics";
+import { useNpUi } from "@/lib/store/np-ui";
 import { SpSleep } from "@/components/spotify/sp-sleep";
 import { SpAudio } from "@/components/spotify/sp-audio";
 import { SpDownloadButton } from "@/components/spotify/sp-download";
-import { SpLyricsButton } from "@/components/spotify/sp-lyrics";
 import {
   PlayGlyph,
   SpSlider,
@@ -34,20 +39,45 @@ import { currentTrack, usePlaybackStore } from "@/lib/store/playback";
 import { useScrubStore } from "@/lib/store/scrub";
 import { bestThumb, useArtColor } from "@/lib/use-art-color";
 
-/** Reproductor a pantalla completa para móvil (como «Reproduciendo» en la app de Spotify). */
+
+/** ¿Pantalla de ordenador/tablet horizontal? Ahí la portada y la letra van lado a lado. */
+function useWide(): boolean {
+  const q = "(min-width: 900px) and (min-height: 560px)";
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+/** iPhone/iPad (incluido iPadOS, que se presenta como Mac con pantalla táctil). */
+function isIos(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Mac") && navigator.maxTouchPoints > 1);
+}
+
+/** Reproductor a pantalla completa (móvil y ordenador) (como «Reproduciendo» en la app de Spotify). */
 export function SpNowPlaying() {
   const open = useFullscreenStore((s) => s.open);
   const setOpen = useFullscreenStore((s) => s.setOpen);
   const track = usePlaybackStore(currentTrack);
-  const { playing, status, position, duration, shuffle, repeat } =
+  const { playing, status, position, duration, shuffle, repeat, volume, muted } =
     usePlayerState();
-  const { toggle, next, prev, seek, setShuffle, cycleRepeat } =
+  const { toggle, next, prev, seek, setShuffle, cycleRepeat, setVolume, toggleMute } =
     usePlaybackStore.getState();
   const scrub = useScrubStore((s) => s.scrub);
   const setScrub = useScrubStore((s) => s.setScrub);
   const { songs, toggleSong } = useLibrary();
   const color = useArtColor(bestThumb(track?.thumbnails), track?.title ?? "");
-  const [queue, setQueue] = useState(false);
+  const tab = useNpUi((s) => s.tab);
+  const setTab = useNpUi((s) => s.setTab);
+  const wide = useWide();
+  const ios = useMemo(isIos, []);
+  // En pantallas anchas la portada siempre se ve: el panel de la derecha es Letra o Cola.
+  const panel = wide && tab === "art" ? "lyrics" : tab;
 
   useEffect(() => {
     if (!open) return;
@@ -55,8 +85,7 @@ export function SpNowPlaying() {
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) {
-        if (queue) setQueue(false);
-        else setOpen(false);
+        setOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -64,7 +93,7 @@ export function SpNowPlaying() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, queue, setOpen]);
+  }, [open, setOpen]);
 
   useEffect(() => {
     if (!track) setOpen(false);
@@ -100,7 +129,7 @@ export function SpNowPlaying() {
   const drag = useRef<{ y: number; dy: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
     const el = rootRef.current;
-    if (!el || el.scrollTop > 0 || queue) return;
+    if (!el || el.scrollTop > 0 || wide) return;
     if ((e.target as HTMLElement).closest('[role="slider"],input')) return;
     drag.current = { y: e.touches[0].clientY, dy: 0 };
   };
@@ -131,11 +160,15 @@ export function SpNowPlaying() {
   const liked = getSavedSongIdsSet(songs).has(track.videoId);
   const shown = scrub ?? position;
   const loading = status === "loading" && playing;
+  const vol = muted ? 0 : volume;
+  const cover = bestThumb(track.thumbnails);
 
   return (
     <div
       ref={rootRef}
-      className={"sp-np" + (closing ? " is-closing" : "")}
+      className={
+        "np" + (closing ? " is-closing" : "") + (ios ? " is-ios" : "") + (wide ? " is-wide" : "")
+      }
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
@@ -145,140 +178,148 @@ export function SpNowPlaying() {
       aria-label={`Reproduciendo ${track.title}`}
       style={{ "--tint": color } as React.CSSProperties}
     >
-      <div className="sp-np-top">
-        <SpIcon title="Cerrar" onClick={() => setOpen(false)}>
+      {cover && <div className="np-bg" style={{ backgroundImage: `url(${cover})` }} aria-hidden="true" />}
+      <div className="np-shade" aria-hidden="true" />
+
+      <header className="np-top">
+        <button type="button" className="np-glass np-round" aria-label="Cerrar" onClick={() => setOpen(false)}>
           <ChevronDown />
-        </SpIcon>
-        <span className="sp-np-ctx">
-          <small>Reproduciendo</small>
-          <b>{track.album ?? "NIVU Music"}</b>
-        </span>
-        <PlayerMoreMenu track={track} side="bottom" className="sp-ic" />
-      </div>
-
-      <div className="sp-np-art">
-        <Thumbnail
-          thumbnails={track.thumbnails}
-          alt={track.title}
-          className="sp-np-img"
-          targetSize={720}
-          highRes
-        />
-      </div>
-
-      <div className="sp-np-info">
-        <div className="sp-np-text">
-          <b>{track.title}</b>
-          <span>
-            <ArtistLinks
-              artists={track.artists}
-              fallback={track.subtitle ?? ""}
-              className=""
-            />
-          </span>
-        </div>
-        <SpIcon
-          title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"}
-          on={liked}
-          className="sp-heart is-lg"
-          onClick={() =>
-            void toggleLiked({
-              toggleSong,
-              videoId: track.videoId,
-              wasLiked: liked,
-              track,
-            }).catch((e) => toast.error(String(e)))
-          }
-        >
-          <Heart fill={liked ? "currentColor" : "none"} />
-        </SpIcon>
-      </div>
-
-      <div className="sp-np-progress">
-        <SpSlider
-          label="Posición de la canción"
-          value={shown}
-          max={duration}
-          step={0.1}
-          disabled={duration <= 0}
-          onChange={setScrub}
-          onCommit={(v) => {
-            seek(v);
-            setScrub(null);
-          }}
-          className="is-np"
-        />
-        <div className="sp-np-times">
-          <span>{formatTime(shown)}</span>
-          <span>{formatTime(duration)}</span>
-        </div>
-      </div>
-
-      <div className="sp-np-controls">
-        <SpIcon
-          title="Aleatorio"
-          on={shuffle}
-          className="has-dot is-lg"
-          onClick={() => setShuffle(!shuffle)}
-        >
-          <Shuffle />
-        </SpIcon>
-        <SpIcon
-          title="Anterior"
-          className="is-xl"
-          onClick={() => (position > 4 ? seek(0) : prev())}
-        >
-          <SkipBack fill="currentColor" />
-        </SpIcon>
-        <button
-          type="button"
-          className="sp-np-play"
-          aria-label={playing ? "Pausar" : "Reproducir"}
-          onClick={toggle}
-        >
-          <PlayGlyph loading={loading} playing={playing} />
         </button>
-        <SpIcon title="Siguiente" className="is-xl" onClick={next}>
-          <SkipForward fill="currentColor" />
-        </SpIcon>
-        <SpIcon
-          title={repeatLabel(repeat)}
-          on={repeat !== "off"}
-          className="has-dot is-lg"
-          onClick={cycleRepeat}
-        >
-          {repeat === "one" ? <Repeat1 /> : <Repeat />}
-        </SpIcon>
-      </div>
+        <div className="np-tabs np-glass" role="tablist" aria-label="Vista">
+          {(["art", "lyrics", "queue"] as const)
+            .filter((t) => !(wide && t === "art"))
+            .map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={panel === t}
+                className={panel === t ? "is-on" : ""}
+                onClick={() => setTab(t)}
+              >
+                {t === "art" ? "Portada" : t === "lyrics" ? "Letra" : "Cola"}
+              </button>
+            ))}
+        </div>
+        <PlayerMoreMenu track={track} side="bottom" className="np-glass np-round" />
+      </header>
 
-      <div className="sp-np-bottom">
-        <SpAudio />
-        <SpSleep />
-        <SpLyricsButton />
-        <SpDownloadButton track={track} />
-        <SpIcon title="Cola de reproducción" onClick={() => setQueue(true)}>
-          <ListMusic />
-        </SpIcon>
-      </div>
+      <main className="np-main">
+        {(!wide ? panel === "art" : true) && (
+          <section className="np-cover">
+            <Thumbnail
+              thumbnails={track.thumbnails}
+              alt={track.title}
+              className="np-img"
+              targetSize={720}
+              highRes
+            />
+          </section>
+        )}
+        {panel !== "art" && (
+          <section className={"np-panel" + (panel === "queue" ? " is-queue" : "")}>
+            {panel === "lyrics" ? (
+              <LyricsPanel track={track} />
+            ) : (
+              <QueueBody />
+            )}
+          </section>
+        )}
+      </main>
 
-      {queue && (
-        <div
-          className="sp-sheet"
-          role="dialog"
-          aria-label="Cola de reproducción"
-        >
-          <button
-            type="button"
-            className="sp-sheet-scrim"
-            aria-label="Cerrar cola"
-            onClick={() => setQueue(false)}
+      <footer className="np-dock np-glass">
+        <div className="np-info">
+          <div className="np-text">
+            <b>{track.title}</b>
+            <span>
+              <ArtistLinks artists={track.artists} fallback={track.subtitle ?? ""} className="" />
+            </span>
+          </div>
+          <SpIcon
+            title={liked ? "Quitar de Me gusta" : "Añadir a Me gusta"}
+            on={liked}
+            className="sp-heart is-lg"
+            onClick={() =>
+              void toggleLiked({
+                toggleSong,
+                videoId: track.videoId,
+                wasLiked: liked,
+                track,
+              }).catch((e) => toast.error(String(e)))
+            }
+          >
+            <Heart fill={liked ? "currentColor" : "none"} />
+          </SpIcon>
+        </div>
+
+        <div className="np-progress">
+          <SpSlider
+            label="Posición de la canción"
+            value={shown}
+            max={duration}
+            step={0.1}
+            disabled={duration <= 0}
+            onChange={setScrub}
+            onCommit={(v) => {
+              seek(v);
+              setScrub(null);
+            }}
+            className="is-np"
           />
-          <div className="sp-sheet-body">
-            <span className="sp-sheet-grip" aria-hidden="true" />
-            <QueueBody onClose={() => setQueue(false)} />
+          <div className="np-times">
+            <span>{formatTime(shown)}</span>
+            <span>{formatTime(duration)}</span>
           </div>
         </div>
-      )}
+
+        <div className="np-controls">
+          <SpIcon title="Aleatorio" on={shuffle} className="has-dot is-lg" onClick={() => setShuffle(!shuffle)}>
+            <Shuffle />
+          </SpIcon>
+          <SpIcon title="Anterior" className="is-xl" onClick={() => (position > 4 ? seek(0) : prev())}>
+            <SkipBack fill="currentColor" />
+          </SpIcon>
+          <button
+            type="button"
+            className="np-play"
+            aria-label={playing ? "Pausar" : "Reproducir"}
+            onClick={toggle}
+          >
+            <PlayGlyph loading={loading} playing={playing} />
+          </button>
+          <SpIcon title="Siguiente" className="is-xl" onClick={next}>
+            <SkipForward fill="currentColor" />
+          </SpIcon>
+          <SpIcon
+            title={repeatLabel(repeat)}
+            on={repeat !== "off"}
+            className="has-dot is-lg"
+            onClick={cycleRepeat}
+          >
+            {repeat === "one" ? <Repeat1 /> : <Repeat />}
+          </SpIcon>
+        </div>
+
+        <div className="np-tools">
+          <SpAudio />
+          <SpSleep />
+          <SpDownloadButton track={track} />
+          <SpIcon title="Letra" on={panel === "lyrics"} className="has-dot" onClick={() => setTab(panel === "lyrics" ? "art" : "lyrics")}>
+            <Mic2 />
+          </SpIcon>
+          <SpIcon title="Cola de reproducción" on={panel === "queue"} className="has-dot" onClick={() => setTab(panel === "queue" ? "art" : "queue")}>
+            <ListMusic />
+          </SpIcon>
+          {wide && (
+            <div className="np-vol">
+              <SpIcon title={vol === 0 ? "Activar sonido" : "Silenciar"} onClick={toggleMute}>
+                {vol === 0 ? <VolumeX /> : vol < 0.5 ? <Volume1 /> : <Volume2 />}
+              </SpIcon>
+              <SpSlider label="Volumen" value={vol} max={1} step={0.01} onChange={setVolume} className="is-volume" />
+            </div>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SlidersVertical } from "lucide-react";
 import { SpIcon } from "@/components/spotify/sp-bits";
+import { useNpUi } from "@/lib/store/np-ui";
 import { LISTEN_MODES, useListenMode } from "@/lib/store/listen-mode";
 import {
   usePlaybackSettings,
@@ -129,6 +130,16 @@ export function SpAudio({ className = "" }: { className?: string }) {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                className="sp-audio-adv"
+                onClick={() => {
+                  setOpen(false);
+                  useNpUi.getState().setEqOpen(true);
+                }}
+              >
+                Ecualizador de 9 bandas…
+              </button>
             </div>
           </div>
         </>
