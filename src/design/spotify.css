@@ -2873,6 +2873,40 @@
   height: 16px;
 }
 
+/* ===== Móvil: comportamiento de app (sin zoom, sin selección, sin rebote) ===== */
+@media (pointer: coarse) {
+  html,
+  body {
+    touch-action: manipulation; /* sin zoom por doble toque */
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* Con menos de 16 px iOS amplía la pantalla al escribir en un campo. */
+  .sp input,
+  .sp select,
+  .sp textarea {
+    font-size: 16px !important;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .sp img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+  .sp-lyrics-body p,
+  .sp-stats {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sp *,
   .sp-np,
