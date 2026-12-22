@@ -1459,45 +1459,37 @@
   cursor: pointer;
 }
 .sp-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(to right, #fff var(--pct), #4d4d4d var(--pct));
-}
-.sp-range:hover::-webkit-slider-runnable-track,
-.sp-range:focus-visible::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--sp-accent) var(--pct), #4d4d4d var(--pct));
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--sp-accent) var(--pct), #5c5c5c var(--pct));
 }
 .sp-range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   margin-top: -4px;
   border-radius: 50%;
   background: #fff;
-  opacity: 0;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  transition: transform 0.12s var(--sp-ease);
 }
 .sp-range:hover::-webkit-slider-thumb,
-.sp-range:focus-visible::-webkit-slider-thumb,
-.sp-range.is-np::-webkit-slider-thumb {
-  opacity: 1;
+.sp-range:active::-webkit-slider-thumb {
+  transform: scale(1.2);
 }
 .sp-range::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: #4d4d4d;
+  height: 6px;
+  border-radius: 3px;
+  background: #5c5c5c;
 }
 .sp-range::-moz-range-progress {
-  height: 4px;
-  border-radius: 2px;
-  background: #fff;
-}
-.sp-range:hover::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
   background: var(--sp-accent);
 }
 .sp-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border: 0;
   border-radius: 50%;
   background: #fff;
@@ -2917,7 +2909,7 @@
 /* Progreso fluido: la posición llega ~4 veces por segundo; el relleno se interpola. */
 @property --pct {
   syntax: "<percentage>";
-  inherits: false;
+  inherits: true;
   initial-value: 0%;
 }
 .sp-range {
