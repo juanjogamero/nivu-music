@@ -56,3 +56,14 @@ Entra en `https://nivu-music.pages.dev/admin` con la contraseña de acceso del s
 - **Registro**: interruptor para cerrarlo o abrirlo sin reiniciar nada.
 - **Actividad**: altas, entradas y acciones del panel (últimos 300 sucesos).
 - **Servidor**: tiempo en marcha, cuentas, estado de «Entrar con Google», sesiones de «escuchar juntos» y uso de la caché de audio.
+
+## Panel de administración: mensajes, estado, registros y ajustes
+
+Pestañas nuevas de `/admin` (requieren el servidor actualizado):
+
+- **Mensajes**: chat con cada persona (aparece en su menú de cuenta → Mensajes, con aviso y punto de no leído) y «Mensaje a todos» (aviso a las cuentas activas). Límite de 10 mensajes/hora por usuario, 1000 caracteres. Los hilos se guardan en `DATA_DIR/messages.json`; al expulsar a alguien se borra su hilo.
+- **Estado**: comprobaciones de YouTube, yt-dlp, salida/proxy, bgutil, LRCLIB, Google, disco, memoria y CPU, con texto de «qué hacer» y botones: *Probar YouTube ahora*, *Reintentar ahora* (reinicia bloqueos) y *Vaciar caché* (con confirmación).
+- **Registros**: últimas ~600 líneas del servidor en memoria, filtrables por nivel y texto. Se ocultan contraseñas, tokens de sesión y cadenas hexadecimales largas.
+- **Ajustes**: registro abierto/cerrado, límite de cuentas (1–500), modo mantenimiento con mensaje (bloquea acceso y reproducción; el panel sigue funcionando) y anuncio en la app (cada persona puede cerrarlo; si cambia el texto reaparece).
+
+Rutas: `GET/POST /admin/config`, `GET /admin/messages`, `GET/POST/DELETE /admin/messages/<id>`, `POST /admin/messages/all`, `GET /admin/logs`, `GET /admin/health`, `POST /admin/ops/(probe-youtube|clear-cache|reset-blocks)`. App: `GET /app/config` (público), `GET/POST /me/<sesión>/inbox`.

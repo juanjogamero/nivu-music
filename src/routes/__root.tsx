@@ -20,6 +20,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { Loader2Icon } from "lucide-react";
 import { firebaseConfigured } from "@/firebase/config";
 import { ProfilePicker } from "@/components/profile-picker";
+import { MaintenanceScreen } from "@/components/maintenance-screen";
+import { startAppConfigPolling, useAppConfig } from "@/lib/app-config";
 
 type RouterContext = {
   queryClient: QueryClient;
@@ -40,6 +42,8 @@ function RootLayout() {
   const legacy = useLegacyServer(ACCESS_REQUIRED && !account);
   const locked = ACCESS_REQUIRED && (!session || (!account && legacy !== true));
   useAccountSync(ACCESS_REQUIRED ? account : null);
+  const maintenance = useAppConfig((s) => s.maintenance.on);
+  useEffect(() => (ACCESS_REQUIRED ? startAppConfigPolling() : undefined), []);
 
   // Comprueba que la sesión sigue valiendo al abrir y al volver a la aplicación.
   useEffect(() => {
@@ -57,6 +61,15 @@ function RootLayout() {
     return (
       <>
         <Outlet />
+        <Toaster />
+      </>
+    );
+  }
+
+  if (ACCESS_REQUIRED && maintenance) {
+    return (
+      <>
+        <MaintenanceScreen />
         <Toaster />
       </>
     );

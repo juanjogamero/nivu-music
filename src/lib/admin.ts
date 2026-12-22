@@ -30,6 +30,7 @@ export type AdminData = {
   registration: boolean;
   requireCode: boolean;
   max: number;
+  unreadMessages: number;
 };
 
 export type AdminDetail = Omit<AdminUser, "bytes"> & {
@@ -193,3 +194,109 @@ export const adminActivity = () =>
   call<{ events: AdminEvent[] }>("/admin/activity");
 
 export const adminServer = () => call<AdminServer>("/admin/server");
+
+export type AdminCheck = {
+  id: string;
+  name: string;
+  status: "ok" | "warn" | "error";
+  detail: string;
+  fix?: string;
+  actions?: ("probe-youtube" | "reset-blocks" | "clear-cache")[];
+};
+
+export type AdminHealth = {
+  checks: AdminCheck[];
+  yt: {
+    ok: number;
+    fail: number;
+    lastOk: number;
+    lastFail: number;
+    lastError: string;
+    active: number;
+    waiting: number;
+    prefetchQueue: number;
+  };
+  checkedAt: number;
+};
+
+export const adminHealth = (force = false) =>
+  call<AdminHealth>(`/admin/health${force ? "?force=1" : ""}`);
+
+export const adminOp = <T = Record<string, unknown>>(
+  op: "probe-youtube" | "clear-cache" | "reset-blocks",
+) => call<T>(`/admin/ops/${op}`, { method: "POST" });
+
+export type AdminLog = {
+  n: number;
+  t: number;
+  level: "info" | "warn" | "error";
+  text: string;
+};
+
+export const adminLogs = (level: string, q: string) =>
+  call<{ lines: AdminLog[] }>(
+    `/admin/logs?level=${encodeURIComponent(level)}&q=${encodeURIComponent(q)}&limit=400`,
+  );
+
+export type AdminConfig = {
+  registration: boolean;
+  requireCode: boolean;
+  maxAccounts: number;
+  envMax: number;
+  maintenance: { on: boolean; message: string };
+  announcement: { on: boolean; text: string; id: string };
+};
+
+export const adminConfig = () => call<AdminConfig>("/admin/config");
+
+export const adminSaveConfig = (
+  patch: Partial<{
+    registration: boolean;
+    maxAccounts: number;
+    maintenance: { on: boolean; message: string };
+    announcement: { on: boolean; text: string };
+  }>,
+) =>
+  call<Partial<AdminConfig>>("/admin/config", { method: "POST", body: patch });
+
+export type AdminConv = {
+  id: string;
+  name: string;
+  email: string;
+  last: { t: number; from: "admin" | "user"; body: string };
+  unread: number;
+  total: number;
+};
+
+export type AdminThread = {
+  user: { id: string; name: string; email: string; blocked: boolean };
+  messages: {
+    id: string;
+    t: number;
+    from: "admin" | "user";
+    body: string;
+    all: boolean;
+    rd: boolean;
+  }[];
+};
+
+export const adminConversations = () =>
+  call<{ conversations: AdminConv[]; unread: number }>("/admin/messages");
+
+export const adminThread = (id: string) =>
+  call<AdminThread>(`/admin/messages/${id}`);
+
+export const adminSend = (id: string, body: string) =>
+  call<{ id: string }>(`/admin/messages/${id}`, {
+    method: "POST",
+    body: { body },
+  });
+
+export const adminBroadcast = (body: string) =>
+  call<{ sent: number }>("/admin/messages/all", {
+    method: "POST",
+    body: { body },
+  });
+
+export const adminClearThread = (id: string) =>
+  call<{ deleted: string }>(`/admin/messages/${id}`, { method: "DELETE" });

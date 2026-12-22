@@ -3321,3 +3321,22 @@
 .sp-recent-card .sp-fab { position: absolute; right: 8px; top: 96px; opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s; }
 .sp-recent-card:hover .sp-fab, .sp-recent-card:focus-visible .sp-fab { opacity: 1; transform: none; }
 @media (hover: none) { .sp-recent-card .sp-fab { display: none; } }
+
+/* mensajes con la administración, avisos y anuncios */
+.sp-avatar { position: relative; }
+.sp-unread-dot { position: absolute; right: -2px; top: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--sp-accent); border: 2px solid #000; }
+.sp-unread-n { margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--sp-accent); color: #000; font-size: 12px; text-align: center; }
+.sp-banner.is-news { border-color: var(--sp-accent); }
+.sp-msgs-list { display: flex; flex-direction: column; gap: 10px; margin: 18px 0; max-height: calc(100dvh - 330px); min-height: 160px; overflow-y: auto; padding-right: 4px; }
+.sp-msg { max-width: min(80%, 520px); padding: 10px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.08); }
+.sp-msg.is-user { align-self: flex-end; background: var(--sp-accent); color: #000; border-bottom-right-radius: 6px; }
+.sp-msg.is-admin { align-self: flex-start; border-bottom-left-radius: 6px; }
+.sp-msg small { display: block; margin-bottom: 2px; color: var(--sp-accent); font-size: 12px; font-weight: 700; }
+.sp-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.sp-msg time { display: block; margin-top: 4px; font-size: 11px; opacity: 0.6; }
+.sp-msgs-form { display: flex; align-items: flex-end; gap: 10px; }
+.sp-msgs-form textarea { flex: 1; min-height: 44px; max-height: 140px; padding: 11px 16px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, 0.1); color: #fff; font: 500 14.5px var(--sp-font); resize: none; outline: none; }
+.sp-msgs-form textarea:focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4); }
+.sp-msgs-form .sp-chip { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+.sp-msgs-form .sp-chip:disabled { opacity: 0.4; }
+@media (max-width: 767px) { .sp-msgs-list { max-height: calc(100dvh - 380px); } }

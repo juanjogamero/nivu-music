@@ -8,6 +8,12 @@ import {
 } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  HealthTab,
+  LogsTab,
+  MessagesTab,
+  SettingsTab,
+} from "@/components/admin/extra-tabs";
+import {
   Ban,
   Check,
   Copy,
@@ -15,6 +21,7 @@ import {
   KeyRound,
   Loader2Icon,
   LogOut,
+  MessageSquare,
   MonitorOff,
   RefreshCw,
   Search,
@@ -177,7 +184,14 @@ function Gate({ onOk }: { onOk: () => void }) {
   );
 }
 
-type Tab = "people" | "activity" | "server";
+type Tab =
+  | "people"
+  | "messages"
+  | "health"
+  | "logs"
+  | "settings"
+  | "activity"
+  | "server";
 type Filter = "all" | "google" | "password" | "blocked";
 type Sort = "new" | "name" | "last";
 
@@ -190,6 +204,8 @@ function Panel({ onExit }: { onExit: () => void }) {
   const [sort, setSort] = useState<Sort>("new");
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [unreadMsgs, setUnreadMsgs] = useState<number | null>(null);
+  const [chatId, setChatId] = useState<string | null>(null);
 
   const exit = useCallback(() => {
     adminLogout();
@@ -299,9 +315,14 @@ function Panel({ onExit }: { onExit: () => void }) {
   ];
   const tabs: [Tab, string][] = [
     ["people", "Personas"],
+    ["messages", "Mensajes"],
+    ["health", "Estado"],
+    ["logs", "Registros"],
+    ["settings", "Ajustes"],
     ["activity", "Actividad"],
     ["server", "Servidor"],
   ];
+  const unread = unreadMsgs ?? data?.unreadMessages ?? 0;
   const current = data?.users.find((u) => u.id === openId) ?? null;
 
   return (
@@ -333,6 +354,9 @@ function Panel({ onExit }: { onExit: () => void }) {
               type="button"
             >
               {label}
+              {k === "messages" && unread > 0 && (
+                <i className="adm-badge">{unread}</i>
+              )}
             </button>
           ))}
         </nav>
@@ -483,6 +507,17 @@ function Panel({ onExit }: { onExit: () => void }) {
           </>
         )}
 
+        {tab === "messages" && (
+          <MessagesTab
+            focusId={chatId}
+            key={chatId ?? "none"}
+            onError={onError}
+            onUnread={setUnreadMsgs}
+          />
+        )}
+        {tab === "health" && <HealthTab onError={onError} />}
+        {tab === "logs" && <LogsTab onError={onError} />}
+        {tab === "settings" && <SettingsTab onError={onError} />}
         {tab === "activity" && <Activity onError={onError} />}
         {tab === "server" && <ServerTab data={data} onError={onError} />}
       </main>
@@ -492,6 +527,11 @@ function Panel({ onExit }: { onExit: () => void }) {
           onClose={() => setOpenId(null)}
           onError={onError}
           onChanged={() => void load()}
+          onMessage={() => {
+            setChatId(current.id);
+            setTab("messages");
+            setOpenId(null);
+          }}
           u={current}
         />
       )}
@@ -567,6 +607,7 @@ function Drawer(p: {
   onClose: () => void;
   onChanged: () => void;
   onError: (e: unknown) => void;
+  onMessage: () => void;
 }) {
   const { u } = p;
   const [d, setD] = useState<AdminDetail | null>(null);
@@ -773,6 +814,9 @@ function Drawer(p: {
 
         <Section title="Acciones">
           <div className="adm-actions">
+            <button className="adm-btn" onClick={p.onMessage} type="button">
+              <MessageSquare /> Enviar mensaje
+            </button>
             <button
               className="adm-btn"
               disabled={working === "block"}

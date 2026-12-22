@@ -11,6 +11,7 @@ import {
   History,
   Home,
   LogOut,
+  MessageSquare,
   Plus,
   Search,
   Settings,
@@ -22,7 +23,9 @@ import { toast } from "sonner";
 import { SpBrand, SpIcon, SpLink } from "@/components/spotify/sp-bits";
 import { useAuth } from "@/hooks/useAuth";
 import { isGuestUid } from "@/lib/guest";
-import { IS_WEB, WEB_AUDIO } from "@/lib/platform";
+import { ACCESS_REQUIRED, IS_WEB, WEB_AUDIO } from "@/lib/platform";
+import { useAccount } from "@/lib/account";
+import { useInbox } from "@/lib/inbox";
 import { openSettings } from "@/lib/store/settings-dialog";
 import { useSearchSuggestions } from "@/lib/use-search-suggestions";
 import { useSearchHistory } from "@/lib/store/search-history";
@@ -42,6 +45,7 @@ const TAB_TITLES: Record<string, string> = {
   "/stats": "Tu resumen",
   "/downloads": "Descargas",
   "/status": "Estado del servidor",
+  "/messages": "Mensajes",
   "/collab": "Listas colaborativas",
   "/charts": "Listas",
   "/moods": "Géneros y estados de ánimo",
@@ -50,6 +54,9 @@ const TAB_TITLES: Record<string, string> = {
 /** Avatar con el menú de cuenta (Ajustes, cambiar de perfil / cerrar sesión). */
 function Account({ align = "right" }: { align?: "left" | "right" }) {
   const { user, logout } = useAuth();
+  const account = useAccount();
+  const unread = useInbox((s) => s.unread);
+  const hasInbox = ACCESS_REQUIRED && !!account;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const name = user?.displayName || user?.email || "Invitado";
@@ -77,6 +84,7 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
         onClick={() => setOpen(!open)}
       >
         {initial}
+        {hasInbox && unread > 0 && <i className="sp-unread-dot" />}
       </button>
       {open && (
         <>
@@ -153,6 +161,19 @@ function Account({ align = "right" }: { align?: "left" | "right" }) {
             >
               <ArrowDownToLine /> Descargas
             </button>
+            {hasInbox && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  void router.navigate({ to: "/messages" });
+                }}
+              >
+                <MessageSquare /> Mensajes
+                {unread > 0 && <b className="sp-unread-n">{unread}</b>}
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"

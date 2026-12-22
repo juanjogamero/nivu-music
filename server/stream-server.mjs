@@ -34,6 +34,9 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createAccounts } from "./accounts.mjs";
+import { installLog, addSecret, getLogs, redact } from "./serverlog.mjs";
+import os from "node:os";
+import net from "node:net";
 
 const env = process.env;
 const TOKEN = env.TOKEN || "";
@@ -41,6 +44,11 @@ if (TOKEN.length < 16) {
   console.error("Define TOKEN con al menos 16 caracteres aleatorios.");
   process.exit(1);
 }
+installLog();
+addSecret(TOKEN);
+addSecret(env.ACCESS_PASSWORD);
+addSecret(env.ADMIN_PASSWORD);
+addSecret(env.TS_AUTHKEY);
 const PORT = Number(env.PORT || 8787);
 const CACHE_DIR = path.resolve(env.CACHE_DIR || "./cache");
 const CACHE_MAX = Number(env.CACHE_MAX_MB || 2048) * 1024 * 1024;
@@ -117,6 +125,8 @@ const PREFETCH_CONC = Number(env.PREFETCH_CONC || 2);
 // al modo normal en lugar de perder ~3 s en cada canción con un intento que fallará.
 const FAST_COOLDOWN_MS = Number(env.FAST_COOLDOWN_MIN || 10) * 60_000;
 let fastBadUntil = 0;
+/** Contadores de extracciones (para el panel de administración). */
+const ytStats = { ok: 0, fail: 0, lastOk: 0, lastFail: 0, lastError: "" };
 const prefetchQueue = [];
 const prefetching = new Set();
 // Ritmo: una precarga nueva como mucho cada PREFETCH_GAP_MS (muchas extracciones seguidas desde
@@ -260,6 +270,8 @@ function download(id, low = false) {
             : spawn(YTDLP, args, { stdio });
           child.stderr.on("data", (chunk) => {
             process.stderr.write(chunk);
+            const err = /ERROR:.*/.exec(chunk.toString("utf8"));
+            if (err) ytStats.lastError = redact(err[0]).slice(0, 240);
             if (
               /HTTP Error 403|not a bot|Sign in to confirm/i.test(
                 chunk.toString("utf8"),
@@ -349,6 +361,13 @@ function download(id, low = false) {
       releaseSlot();
       inflight.delete(id);
       entry.done = true;
+      if (entry.ok) {
+        ytStats.ok++;
+        ytStats.lastOk = Date.now();
+      } else {
+        ytStats.fail++;
+        ytStats.lastFail = Date.now();
+      }
       notify();
       queueMicrotask(pumpPrefetch);
       setTimeout(() => live.delete(id), 2000).unref();
@@ -635,11 +654,393 @@ async function cacheStats() {
   return (cacheInfo = { t: Date.now(), files, bytes });
 }
 
+// ---------- operaciones y salud (panel de administración) ----------
+const tcpOk = (host, port, ms = 3000) =>
+  new Promise((resolve) => {
+    const t0 = Date.now();
+    const sock = net.connect({ host, port });
+    const done = (ok) => {
+      sock.destroy();
+      resolve({ ok, ms: Date.now() - t0 });
+    };
+    sock.setTimeout(ms, () => done(false));
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+  });
+const httpProbe = async (url, ms = 5000) => {
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    return { ok: r.status < 500, ms: Date.now() - t0, status: r.status };
+  } catch (e) {
+    return {
+      ok: false,
+      ms: Date.now() - t0,
+      error: e.name === "TimeoutError" ? "tiempo agotado" : e.message,
+    };
+  }
+};
+let ytdlpVer = { t: 0, v: "" };
+const ytdlpVersion = () =>
+  new Promise((resolve) => {
+    if (Date.now() - ytdlpVer.t < 600_000) return resolve(ytdlpVer.v);
+    let out = "";
+    let child;
+    try {
+      child = spawn(YTDLP, ["--version"], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      return resolve("");
+    }
+    const timer = setTimeout(() => child.kill("SIGKILL"), 8000);
+    child.stdout.on("data", (c) => (out += c));
+    child.on("error", () => (clearTimeout(timer), resolve("")));
+    child.on("close", () => {
+      clearTimeout(timer);
+      ytdlpVer = { t: Date.now(), v: out.trim() };
+      resolve(ytdlpVer.v);
+    });
+  });
+
+let healthCache = { t: 0, v: null };
+async function health(force = false) {
+  if (!force && healthCache.v && Date.now() - healthCache.t < 15_000)
+    return healthCache.v;
+  const now = Date.now();
+  const checks = [];
+  const add = (id, name, status, detail, extra = {}) =>
+    checks.push({ id, name, status, detail, ...extra });
+
+  // YouTube
+  const retryIn = Math.max(0, Math.ceil((userBlockedUntil - now) / 1000));
+  const pausedIn = Math.max(0, Math.ceil((prefetchPausedUntil - now) / 1000));
+  const fastIn = FAST.length
+    ? Math.max(0, Math.ceil((fastBadUntil - now) / 1000))
+    : 0;
+  if (retryIn > 0)
+    add(
+      "youtube",
+      "Extracción de YouTube",
+      "error",
+      `YouTube está bloqueando las canciones nuevas (reintento en ${retryIn} s).`,
+      {
+        fix: "Espera unos minutos o pulsa «Reintentar ahora». Si pasa a menudo, usa el móvil de casa como salida (guía MOVIL-CASA).",
+        actions: ["reset-blocks", "probe-youtube"],
+      },
+    );
+  else if (pausedIn > 0)
+    add(
+      "youtube",
+      "Extracción de YouTube",
+      "warn",
+      `Las precargas están en pausa ${pausedIn} s por avisos de bloqueo.`,
+      {
+        fix: "Las canciones que pide la gente siguen funcionando. Pulsa «Reintentar ahora» para reanudar las precargas.",
+        actions: ["reset-blocks", "probe-youtube"],
+      },
+    );
+  else if (fastIn > 0)
+    add(
+      "youtube",
+      "Extracción de YouTube",
+      "warn",
+      `El modo rápido está desactivado ${fastIn} s tras un fallo (va en modo normal).`,
+      {
+        fix: "Es temporal. Suena igual, solo tarda algo más en empezar.",
+        actions: ["reset-blocks"],
+      },
+    );
+  else if (ytStats.fail >= 3 && ytStats.lastFail > ytStats.lastOk)
+    add(
+      "youtube",
+      "Extracción de YouTube",
+      "warn",
+      `Las últimas extracciones han fallado${ytStats.lastError ? `: ${ytStats.lastError}` : ""}.`,
+      {
+        fix: "Prueba la extracción. Si falla, actualiza yt-dlp en el servidor (docker compose build --no-cache && docker compose up -d).",
+        actions: ["probe-youtube"],
+      },
+    );
+  else
+    add(
+      "youtube",
+      "Extracción de YouTube",
+      "ok",
+      ytStats.lastOk
+        ? `Funciona. Última canción extraída hace ${Math.round((now - ytStats.lastOk) / 1000)} s.`
+        : "Sin bloqueos. Aún no se ha extraído ninguna canción desde el arranque.",
+      {
+        actions: ["probe-youtube"],
+      },
+    );
+
+  // yt-dlp
+  const ver = await ytdlpVersion();
+  if (!ver)
+    add("ytdlp", "yt-dlp", "error", "No se pudo ejecutar yt-dlp.", {
+      fix: "Reconstruye la imagen del servidor: docker compose build --no-cache && docker compose up -d.",
+    });
+  else {
+    const m = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(ver);
+    const age = m ? (now - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400_000 : 0;
+    add(
+      "ytdlp",
+      "yt-dlp",
+      age > 60 ? "warn" : "ok",
+      `Versión ${ver}${m ? ` (de hace ${Math.round(age)} días)` : ""}.`,
+      age > 60
+        ? {
+            fix: "YouTube cambia a menudo y una versión antigua falla más. Reconstruye la imagen: docker compose build --no-cache && docker compose up -d.",
+          }
+        : {},
+    );
+  }
+
+  // Salida a YouTube
+  const proxy = String(env.YTDLP_PROXY || "");
+  const pm = /^(?:socks5h?|socks4|https?):\/\/(?:[^@/]*@)?([^:/]+):(\d+)/.exec(
+    proxy,
+  );
+  if (!proxy)
+    add("exit", "Salida a YouTube", "ok", "Directa desde el servidor.");
+  else if (pm) {
+    const r = await tcpOk(pm[1], Number(pm[2]));
+    const kind = /tailscale/.test(proxy)
+      ? "tu móvil (Tailscale)"
+      : "Cloudflare WARP";
+    add(
+      "exit",
+      "Salida a YouTube",
+      r.ok ? "ok" : "error",
+      r.ok ? `Por ${kind}. Responde en ${r.ms} ms.` : `No responde ${kind}.`,
+      r.ok
+        ? {}
+        : {
+            fix: /tailscale/.test(proxy)
+              ? "Comprueba que el móvil esté en casa, con datos o wifi y con Tailscale conectado (sudo sh check-exit.sh)."
+              : "Reinicia el contenedor de WARP: docker compose restart warp.",
+          },
+    );
+  } else
+    add(
+      "exit",
+      "Salida a YouTube",
+      "warn",
+      "Hay un proxy configurado con un formato que no se puede comprobar.",
+    );
+
+  // Proveedor de tokens (bgutil)
+  const bg = /base_url=(https?:\/\/\S+)/.exec(EXTRA.join(" "));
+  if (bg) {
+    const r = await httpProbe(bg[1].replace(/\/$/, "") + "/ping", 4000);
+    add(
+      "bgutil",
+      "Proveedor de tokens (PO token)",
+      r.ok ? "ok" : "error",
+      r.ok ? `Responde en ${r.ms} ms.` : "No responde.",
+      r.ok
+        ? {}
+        : { fix: "Reinicia el servicio: docker compose restart bgutil." },
+    );
+  }
+
+  // APIs externas, en paralelo
+  const [lr, go] = await Promise.all([
+    httpProbe("https://lrclib.net/api/get?artist_name=a&track_name=a"),
+    GOOGLE_CLIENT_ID
+      ? httpProbe("https://oauth2.googleapis.com/tokeninfo?id_token=x")
+      : Promise.resolve(null),
+  ]);
+  add(
+    "lrclib",
+    "LRCLIB (letras)",
+    lr.ok ? "ok" : "warn",
+    lr.ok
+      ? `Responde en ${lr.ms} ms.`
+      : `No responde${lr.error ? ` (${lr.error})` : ""}.`,
+    lr.ok
+      ? {}
+      : {
+          fix: "Es un servicio externo gratuito. Si cae, las letras no cargan; no afecta a la música.",
+        },
+  );
+  if (go)
+    add(
+      "google",
+      "Google (iniciar sesión)",
+      go.ok ? "ok" : "error",
+      go.ok ? `Responde en ${go.ms} ms.` : "El servidor no llega a Google.",
+      go.ok
+        ? {}
+        : {
+            fix: "Sin Google solo se podrá entrar con correo y contraseña. Revisa la conexión del servidor.",
+          },
+    );
+  else
+    add(
+      "google",
+      "Google (iniciar sesión)",
+      "warn",
+      "No está configurado (falta GOOGLE_CLIENT_ID).",
+    );
+
+  // Recursos
+  try {
+    const st = await fsp.statfs(CACHE_DIR);
+    const dfree = st.bavail * st.bsize;
+    const dtotal = st.blocks * st.bsize;
+    const low = dfree / dtotal < 0.1 || dfree < 2 * 1024 ** 3;
+    add(
+      "disk",
+      "Disco",
+      dfree < 500 * 1024 * 1024 ? "error" : low ? "warn" : "ok",
+      `${(dfree / 1024 ** 3).toFixed(1)} GB libres de ${(dtotal / 1024 ** 3).toFixed(1)} GB.`,
+      low
+        ? {
+            fix: "Vacía la caché de audio desde aquí o baja CACHE_MAX_MB.",
+            actions: ["clear-cache"],
+          }
+        : {},
+    );
+  } catch {
+    /* sin statfs */
+  }
+  const free = os.freemem();
+  const total = os.totalmem();
+  add(
+    "memory",
+    "Memoria",
+    free / total < 0.08 ? "warn" : "ok",
+    `${(free / 1024 ** 3).toFixed(1)} GB libres de ${(total / 1024 ** 3).toFixed(1)} GB (el servidor usa ${Math.round(process.memoryUsage().rss / 1048576)} MB).`,
+  );
+  const load = os.loadavg()[0];
+  const cores = os.cpus().length || 1;
+  add(
+    "cpu",
+    "Carga del procesador",
+    load / cores > 1.2 ? "warn" : "ok",
+    `${load.toFixed(2)} con ${cores} núcleos.`,
+    load / cores > 1.2
+      ? {
+          fix: "Hay muchas extracciones a la vez. Baja MAX_DOWNLOADS o PREFETCH_CONC si se repite.",
+        }
+      : {},
+  );
+
+  const v = {
+    checks,
+    yt: {
+      ok: ytStats.ok,
+      fail: ytStats.fail,
+      lastOk: ytStats.lastOk,
+      lastFail: ytStats.lastFail,
+      lastError: ytStats.lastError,
+      active,
+      waiting: waiting.length,
+      prefetchQueue: prefetchQueue.length,
+    },
+    checkedAt: now,
+  };
+  healthCache = { t: now, v };
+  return v;
+}
+
+async function probeYoutube() {
+  const t0 = Date.now();
+  const args = [
+    "--simulate",
+    "--no-warnings",
+    "-q",
+    "--no-playlist",
+    "--socket-timeout",
+    "15",
+    "--print",
+    "%(title)s",
+    ...EXTRA,
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  ];
+  return await new Promise((resolve) => {
+    let out = "";
+    let err = "";
+    let child;
+    try {
+      child = spawn(YTDLP, args, { stdio: ["ignore", "pipe", "pipe"] });
+    } catch (e) {
+      return resolve({ ok: false, ms: 0, error: e.message });
+    }
+    const timer = setTimeout(() => child.kill("SIGKILL"), 40_000);
+    child.stdout.on("data", (c) => (out += c));
+    child.stderr.on("data", (c) => (err += c));
+    child.on(
+      "error",
+      (e) => (
+        clearTimeout(timer),
+        resolve({
+          ok: false,
+          ms: Date.now() - t0,
+          error: `no se pudo lanzar yt-dlp: ${e.message}`,
+        })
+      ),
+    );
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const ms = Date.now() - t0;
+      if (code === 0 && out.trim()) return resolve({ ok: true, ms });
+      const line = (
+        err
+          .split("\n")
+          .reverse()
+          .find((l) => /ERROR/.test(l)) ||
+        err.trim().split("\n").pop() ||
+        "sin detalle"
+      ).slice(0, 240);
+      resolve({ ok: false, ms, error: redact(line) });
+    });
+  });
+}
+
+async function clearCache() {
+  let removed = 0;
+  let bytes = 0;
+  try {
+    for (const n of await fsp.readdir(CACHE_DIR)) {
+      if (!n.endsWith(".webm")) continue;
+      if (inflight.has(n.slice(0, -5))) continue;
+      const p = path.join(CACHE_DIR, n);
+      try {
+        const st = await fsp.stat(p);
+        await fsp.rm(p, { force: true });
+        removed++;
+        bytes += st.size;
+      } catch {
+        /* ya no estaba */
+      }
+    }
+  } catch {
+    /* caché inexistente */
+  }
+  cacheInfo = { t: 0, files: 0, bytes: 0 };
+  healthCache = { t: 0, v: null };
+  return { removed, bytes };
+}
+
+function resetBlocks() {
+  userBlockedUntil = 0;
+  prefetchPausedUntil = 0;
+  fastBadUntil = 0;
+  blockHits.length = 0;
+  healthCache = { t: 0, v: null };
+  setTimeout(pumpPrefetch, 0);
+  return { ok: true };
+}
+
 const accounts = await createAccounts({
   token: TOKEN,
   dataDir: DATA_DIR,
   accessPassword: ACCESS_PASSWORD,
   adminPassword: env.ADMIN_PASSWORD || ACCESS_PASSWORD,
+  ops: { health, probeYoutube, clearCache, resetBlocks, logs: getLogs },
   info: async () => {
     const c = await cacheStats();
     return {
@@ -704,7 +1105,8 @@ const server = http.createServer(async (req, res) => {
     if (
       url.pathname.startsWith("/auth/") ||
       url.pathname.startsWith("/me/") ||
-      url.pathname.startsWith("/admin/")
+      url.pathname.startsWith("/admin/") ||
+      url.pathname.startsWith("/app/")
     ) {
       const handled = await accounts.handle({
         req,
@@ -747,6 +1149,8 @@ const server = http.createServer(async (req, res) => {
     if (rateLimited(ip)) return text(429, "demasiadas peticiones");
     const [, , kind, id] = m;
     if (kind === "check") return text(200, "ok");
+    if ((kind === "stream" || kind === "prefetch") && accounts.maintenance().on)
+      return text(503, "en mantenimiento");
     if (kind === "status") {
       const retryIn = Math.max(
         0,

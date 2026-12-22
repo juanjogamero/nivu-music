@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { ACCESS_REQUIRED } from "@/lib/platform";
+import { useAccount } from "@/lib/account";
+import { startInboxPolling, useInbox } from "@/lib/inbox";
+import { useAppConfig } from "@/lib/app-config";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import {
   useServerStatus,
   startServerStatusPolling,
@@ -14,6 +18,7 @@ import {
 /** Avisos superiores: servidor bloqueado/caído y versión nueva disponible. */
 export function SpBanners() {
   const router = useRouter();
+  const pathname = useRouterState({ select: (r) => r.location.pathname });
   const state = useServerStatus((s) => s.state);
   const retryIn = useServerStatus((s) => s.retryIn);
   const checkedAt = useServerStatus((s) => s.checkedAt);
@@ -21,6 +26,19 @@ export function SpBanners() {
   const partyCode = useParty((s) => s.code);
   const partyMembers = useParty((s) => s.members);
   const [hidden, setHidden] = useState<string | null>(null);
+  const account = useAccount();
+  const unread = useInbox((s) => s.unread);
+  const [hideUnread, setHideUnread] = useState(0);
+  const announcement = useAppConfig((s) => s.announcement);
+  const [seenAnn, setSeenAnn] = useState(() => {
+    try {
+      return localStorage.getItem("nivu-announce-seen") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const hasInbox = ACCESS_REQUIRED && !!account;
+  useEffect(() => (hasInbox ? startInboxPolling() : undefined), [hasInbox]);
   useEffect(() => startServerStatusPolling(), []);
   useEffect(() => startUpdateCheck(), []);
 
@@ -53,6 +71,47 @@ export function SpBanners() {
           </button>
           <button type="button" onClick={leaveParty}>
             Salir
+          </button>
+        </div>
+      )}
+      {announcement.on && announcement.id !== seenAnn && (
+        <div className="sp-banner is-news">
+          <span>{announcement.text}</span>
+          <button
+            type="button"
+            aria-label="Cerrar anuncio"
+            onClick={() => {
+              setSeenAnn(announcement.id);
+              try {
+                localStorage.setItem("nivu-announce-seen", announcement.id);
+              } catch {
+                /* sin almacenamiento: reaparecerá al recargar */
+              }
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {hasInbox && unread > hideUnread && !pathname.startsWith("/messages") && (
+        <div className="sp-banner is-news">
+          <span>
+            {unread === 1
+              ? "Tienes un mensaje nuevo."
+              : `Tienes ${unread} mensajes nuevos.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void router.navigate({ to: "/messages" })}
+          >
+            Ver
+          </button>
+          <button
+            type="button"
+            aria-label="Ocultar aviso"
+            onClick={() => setHideUnread(unread)}
+          >
+            ✕
           </button>
         </div>
       )}

@@ -538,3 +538,259 @@ test("admin: registro de actividad y estado del servidor", async () => {
   assert.equal((await adm("/admin/server")).status, 401);
   assert.equal((await adm("/admin/activity")).status, 401);
 });
+
+// ---------- mensajes, ajustes, registros y salud ----------
+const cfg = (body, s) =>
+  adm("/admin/config", { method: "POST", body, session: s });
+const inbox = (session, method = "GET", body, sub = "") =>
+  fetch(`${BASE}/me/${session}/inbox${sub}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+test("mensajes: la administración escribe, la persona lo lee y responde", async () => {
+  const { session, user } = await (
+    await reg("msg@b.es", { name: "Msg" })
+  ).json();
+  const s = await adminLogin();
+  assert.deepEqual(await (await inbox(session)).json(), {
+    messages: [],
+    unread: 0,
+  });
+  assert.equal(
+    (
+      await adm(`/admin/messages/${user.uid}`, {
+        method: "POST",
+        body: { body: "  " },
+        session: s,
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await adm(`/admin/messages/${user.uid}`, {
+        method: "POST",
+        body: { body: "Hola, ¿todo bien?" },
+        session: s,
+      })
+    ).status,
+    200,
+  );
+  const mine = await (await inbox(session)).json();
+  assert.equal(mine.unread, 1);
+  assert.equal(mine.messages[0].from, "admin");
+  assert.equal(
+    (await (await inbox(session, "POST", null, "/read")).json()).unread,
+    0,
+  );
+  // respuesta de la persona: llega al panel como no leída
+  assert.equal(
+    (await inbox(session, "POST", { body: "Sí, gracias" })).status,
+    200,
+  );
+  assert.equal((await inbox(session, "POST", { body: "" })).status, 400);
+  const list = await (await adm("/admin/messages", { session: s })).json();
+  const c = list.conversations.find((x) => x.id === user.uid);
+  assert.equal(c.unread, 1);
+  assert.equal(c.last.from, "user");
+  assert.ok(list.unread >= 1);
+  assert.ok(
+    (await (await adm("/admin/users", { session: s })).json()).unreadMessages >=
+      1,
+  );
+  const th = await (
+    await adm(`/admin/messages/${user.uid}`, { session: s })
+  ).json();
+  assert.deepEqual(
+    th.messages.map((m) => m.from),
+    ["admin", "user"],
+  );
+  const after = await (await adm("/admin/messages", { session: s })).json();
+  assert.equal(after.conversations.find((x) => x.id === user.uid).unread, 0);
+  // sin sesión de administración no se ve nada, y cada persona solo ve lo suyo
+  assert.equal((await adm("/admin/messages")).status, 401);
+  const other = (await (await reg("msg2@b.es")).json()).session;
+  assert.equal((await (await inbox(other)).json()).messages.length, 0);
+});
+
+test("mensajes: anuncio a todos (no a suspendidas), límite por hora y borrado al expulsar", async () => {
+  const a = await (await reg("an1@b.es")).json();
+  const b = await (await reg("an2@b.es")).json();
+  const s = await adminLogin();
+  await adm(`/admin/users/${b.user.uid}/block`, {
+    method: "POST",
+    body: { blocked: true },
+    session: s,
+  });
+  const r = await (
+    await adm("/admin/messages/all", {
+      method: "POST",
+      body: { body: "Mañana hay mantenimiento" },
+      session: s,
+    })
+  ).json();
+  assert.ok(r.sent >= 2);
+  const mine = await (await inbox(a.session)).json();
+  assert.equal(mine.messages.at(-1).body, "Mañana hay mantenimiento");
+  assert.equal(mine.messages.at(-1).all, true);
+  await adm(`/admin/users/${b.user.uid}/block`, {
+    method: "POST",
+    body: { blocked: false },
+    session: s,
+  });
+  assert.equal((await (await inbox(b.session)).json()).messages.length, 0);
+  for (let i = 0; i < 10; i++)
+    assert.equal(
+      (await inbox(a.session, "POST", { body: `m${i}` })).status,
+      200,
+    );
+  assert.equal(
+    (await inbox(a.session, "POST", { body: "uno más" })).status,
+    429,
+  );
+  await adm(`/admin/users/${a.user.uid}`, { method: "DELETE", session: s });
+  const list = await (await adm("/admin/messages", { session: s })).json();
+  assert.equal(
+    list.conversations.some((x) => x.id === a.user.uid),
+    false,
+  );
+});
+
+test("ajustes: anuncio, mantenimiento y límite de cuentas", async () => {
+  const s = await adminLogin();
+  const pub = async () => await (await fetch(`${BASE}/app/config`)).json();
+  assert.deepEqual((await pub()).maintenance, { on: false, message: "" });
+  assert.equal(
+    (await cfg({ announcement: { on: true, text: "  " } }, s)).status,
+    400,
+  );
+  assert.equal((await cfg({ maxAccounts: 0 }, s)).status, 400);
+  assert.equal((await cfg({ maintenance: { on: "si" } }, s)).status, 400);
+  await cfg({ announcement: { on: true, text: "Novedad: modo coche" } }, s);
+  const a1 = (await pub()).announcement;
+  assert.equal(a1.on, true);
+  assert.equal(a1.text, "Novedad: modo coche");
+  await cfg({ announcement: { on: true, text: "Novedad: modo coche" } }, s);
+  assert.equal((await pub()).announcement.id, a1.id); // mismo texto = mismo aviso (no reaparece)
+  await new Promise((r) => setTimeout(r, 5));
+  await cfg({ announcement: { on: true, text: "Otro texto" } }, s);
+  assert.notEqual((await pub()).announcement.id, a1.id);
+  await cfg({ announcement: { on: false, text: "" } }, s);
+  assert.equal((await pub()).announcement.on, false);
+
+  // límite de cuentas
+  const total = (await (await adm("/admin/users", { session: s })).json()).stats
+    .total;
+  await cfg({ maxAccounts: total }, s);
+  assert.equal((await reg("limite@b.es")).status, 403);
+  assert.equal(
+    (await (await adm("/admin/users", { session: s })).json()).max,
+    total,
+  );
+  await cfg({ maxAccounts: 50 }, s);
+
+  // mantenimiento: nadie entra ni se registra, el audio responde 503, y el panel sigue
+  const { session } = await (await reg("mant@b.es")).json();
+  assert.equal(
+    (
+      await cfg(
+        { maintenance: { on: true, message: "Vuelvo en 10 minutos" } },
+        s,
+      )
+    ).status,
+    200,
+  );
+  assert.equal((await pub()).maintenance.message, "Vuelvo en 10 minutos");
+  const lg = await post("/auth/login", {
+    email: "mant@b.es",
+    password: "una-clave-larga",
+  });
+  assert.equal(lg.status, 503);
+  assert.match(await lg.text(), /mantenimiento: Vuelvo en 10 minutos/);
+  assert.equal((await reg("mant2@b.es")).status, 503);
+  assert.equal(
+    (await fetch(`${BASE}/${session}/stream/abcDEF12345`)).status,
+    503,
+  );
+  assert.equal((await adm("/admin/users", { session: s })).status, 200);
+  await cfg({ maintenance: { on: false, message: "" } }, s);
+  assert.equal(
+    (
+      await post("/auth/login", {
+        email: "mant@b.es",
+        password: "una-clave-larga",
+      })
+    ).status,
+    200,
+  );
+});
+
+test("registros: se ven líneas del servidor, filtradas y sin claves", async () => {
+  const s = await adminLogin();
+  await adm("/admin/login", { method: "POST", body: { password: "mala" } }); // genera un aviso
+  const all = (await (await adm("/admin/logs", { session: s })).json()).lines;
+  assert.ok(all.length > 3);
+  assert.ok(
+    all.every((l) => l.n && l.t && l.level && typeof l.text === "string"),
+  );
+  assert.ok(all[0].n > all[all.length - 1].n); // más recientes primero
+  const warn = (
+    await (await adm("/admin/logs?level=warn", { session: s })).json()
+  ).lines;
+  assert.ok(warn.length >= 1 && warn.every((l) => l.level !== "info"));
+  assert.ok(warn.some((l) => /acceso fallido/.test(l.text)));
+  const q = (await (await adm("/admin/logs?q=alta", { session: s })).json())
+    .lines;
+  assert.ok(q.length >= 1 && q.every((l) => /alta/i.test(l.text)));
+  const blob = JSON.stringify(all);
+  assert.equal(blob.includes(TOKEN), false);
+  assert.equal(blob.includes(CODE), false);
+  assert.equal(/u\.[A-Za-z0-9_-]{16}\.\d+\./.test(blob), false);
+  assert.equal((await adm("/admin/logs")).status, 401);
+});
+
+test("salud y operaciones del servidor", async () => {
+  const s = await adminLogin();
+  const h = await (await adm("/admin/health?force=1", { session: s })).json();
+  const ids = h.checks.map((c) => c.id);
+  for (const id of [
+    "youtube",
+    "ytdlp",
+    "exit",
+    "lrclib",
+    "google",
+    "memory",
+    "cpu",
+  ])
+    assert.ok(ids.includes(id), id);
+  assert.ok(
+    h.checks.every(
+      (c) => ["ok", "warn", "error"].includes(c.status) && c.detail,
+    ),
+  );
+  assert.equal(typeof h.yt.ok, "number");
+  assert.equal((await adm("/admin/health")).status, 401);
+  const r = await (
+    await adm("/admin/ops/reset-blocks", { method: "POST", session: s })
+  ).json();
+  assert.equal(r.ok, true);
+  const cc = await (
+    await adm("/admin/ops/clear-cache", { method: "POST", session: s })
+  ).json();
+  assert.equal(typeof cc.removed, "number");
+  const pr = await (
+    await adm("/admin/ops/probe-youtube", { method: "POST", session: s })
+  ).json();
+  assert.equal(typeof pr.ok, "boolean");
+  assert.equal(typeof pr.ms, "number");
+  assert.equal(
+    (await adm("/admin/ops/clear-cache", { method: "POST" })).status,
+    401,
+  );
+  assert.equal(
+    (await adm("/admin/ops/nada", { method: "POST", session: s })).status,
+    404,
+  );
+});
